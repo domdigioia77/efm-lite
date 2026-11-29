@@ -359,3 +359,11 @@ i.yc{background:#F2C230}i.rc{background:#D23C3C}
   #stampa .fmt .sep td{border:0;height:3mm}
   #stampa .fmt .tot td{height:9mm;font-weight:700}
 }
+
+/* cronometro del referto */
+.crsel{margin-bottom:10px}
+.card.crono{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid var(--accent)}
+.card.crono .cr-t{display:flex;flex-direction:column;flex:1;min-width:120px}
+.card.crono .cr-t b{font-size:44px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.card.crono.fint{border-color:var(--giallo-b)}
+.card.crono .btn.lg{flex:1;min-width:170px}

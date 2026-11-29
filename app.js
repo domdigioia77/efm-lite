@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "1.8";
+const VERSIONE = "1.9";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -728,12 +728,13 @@ function erroriReferto(R, G) {
   return [];
 }
 
+let cronoTimer = 0;    // aggiorna il display del cronometro del referto
 let invioRef = null;   // invio del referto in attesa (rete assente o accesso scaduto)
 async function inviaReferto(R, silenzioso = false) {
   const nome = fileR(R.gara_id);
   const p = { v: 1, tipo: "referto", telefono: S.modello, dispositivo: S.disp, creato: new Date().toISOString(), stagione_id: S.D.stagione.id,
     gara_id: R.gara_id, chiuso: !!R.chiuso, gol_subiti: R.gol_subiti, durata: R.durata_base + (R.recupero || 0),
-    durata_base: R.durata_base, recupero: R.recupero || 0, eventi: R.eventi };
+    durata_base: R.durata_base, recupero: R.recupero || 0, eventi: R.eventi, ...(R.crono ? { crono: R.crono } : {}) };
   try {
     const r = await carica(nome, S.lite.parents[0], chiudiFile(JSON.stringify(p)), S.pend[nome]?.id);
     S.pend[nome] = { id: r.id || S.pend[nome]?.id, p: JSON.parse(JSON.stringify(R)) };
@@ -767,6 +768,8 @@ function apriReferto(G, torna) {
   const base = S.pend[fileR(id)]?.p;
   const R = S.ref[id] || (S.ref[id] = base ? JSON.parse(JSON.stringify(base)) : { gara_id: id, chiuso: false, gol_subiti: null, recupero: 0, durata_base: G.durata || S.D.durata_default || 90, eventi: [] });
   if (R.durata_base == null) R.durata_base = G.durata || 90;
+  // cronometro ripreso dopo un riavvio dell'app (stato salvato su Drive con il referto): l'ora di partenza non cambia
+  if (R.crono && R.crono.fase !== "fine" && !R.chiuso && S.partita?.gid !== id) S.partita = { gid: id, inizio: R.crono.t1 };
   const conv = [...(G.convocati || [])].map((c) => ({ ...c, p: persona(c.id) })).filter((c) => c.p)
     .sort((a, b) => (a.n == null) - (b.n == null) || (a.n || 0) - (b.n || 0) || a.p.cognome.localeCompare(b.p.cognome));
   const staff = S.D.persone.filter((p) => p.app === "STAFF");
@@ -775,6 +778,35 @@ function apriReferto(G, torna) {
     + (conStaff && staff.length ? `<optgroup label="Staff">${staff.map((p) => `<option value="${p.id}" ${sel === p.id ? "selected" : ""}>${esc(p.cognome)} ${esc(p.nome)}</option>`).join("")}</optgroup>` : "");
   const fatti = () => R.eventi.filter((e) => e.tipo === "GOL" || e.tipo === "AUTOGOL").length;
   const salvaPresto = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => inviaReferto(R, true), 800); }; })();
+
+  /* Cronometro (facoltativo): 1° tempo da 0 alla metà della durata (il recupero del 1° tempo non si conta:
+     gli eventi restano sul 45'), poi intervallo, 2° tempo dalla metà in avanti fino a Fine partita.
+     Si basa sull'ora di partenza, quindi va avanti giusto anche con lo schermo spento o l'app in secondo piano. */
+  const meta = () => Math.round(R.durata_base / 2);
+  const cronoSec = () => {   // secondi "di gara" mostrati sul display
+    const C = R.crono; if (!C) return 0;
+    const ora = C.fase === "fine" ? C.stop : Date.now();
+    if (C.fase === 1) return (ora - C.t1) / 1000;
+    if (C.fase === "int") return meta() * 60;
+    return meta() * 60 + ((C.fase === "fine" ? C.stop : ora) - C.t2) / 1000;
+  };
+  const minutoOra = () => {  // minuto dell'evento, come sul referto del PC (0:00-0:59 = 1')
+    const C = R.crono; if (!C || C.fase === "fine") return null;
+    if (C.fase === 1) return Math.min(meta(), Math.floor((Date.now() - C.t1) / 60000) + 1);
+    if (C.fase === "int") return meta();
+    return meta() + Math.floor((Date.now() - C.t2) / 60000) + 1;
+  };
+  const mmss = (sec) => `${pad(Math.floor(sec / 60))}:${pad(Math.floor(sec % 60))}`;
+  const faseTesto = () => ({ 1: "1° tempo", int: "Intervallo", 2: "2° tempo", fine: "Finita" })[R.crono?.fase] || "";
+  const fermaCrono = () => {   // Fine partita: il recupero del 2° tempo si prende dal cronometro
+    const C = R.crono; if (!C || C.fase === "fine") return;
+    if (C.fase === 2) {
+      const rec = Math.ceil((Date.now() - C.t2) / 60000) - (R.durata_base - meta());
+      if (rec > (R.recupero || 0)) R.recupero = Math.min(20, rec);
+    }
+    C.stop = Date.now(); C.fase = "fine";
+  };
+  let usaCrono = !!R.crono;
 
   const testoEv = (e) => e.tipo === "GOL" ? `Gol <b>${esc(nomeC(e.giocatore_id))}</b>${e.rigore ? " (rigore)" : ""}`
     : e.tipo === "AUTOGOL" ? "Autogol avversario"
@@ -791,7 +823,14 @@ function apriReferto(G, torna) {
     <section class="pag">
       ${R.chiuso ? `<p class="avviso ok">${ico("fatto")}<span>Referto chiuso con <b>Fine gara</b> e inviato: il PC lo applicherà all'apertura. Finché non lo prende puoi ancora correggerlo.</span></p>`
         : inPartita ? `<p class="avviso">${ico("orologio")}<span><b>Gara in corso</b> dalle ${pad(new Date(S.partita.inizio).getHours())}:${pad(new Date(S.partita.inizio).getMinutes())}: la chiusura automatica è sospesa fino a <b>Fine gara</b>.</span></p>`
-        : `<button class="btn verde lg" id="bInizio">${ico("fischietto")} Inizio gara</button><p class="nota">Sospende la chiusura automatica dell'app fino a <b>Fine gara</b>, così con il telefono in tasca non chiede di nuovo accesso e PIN.</p>`}
+        : `<label class="interr crsel"><input type="checkbox" id="cCrono" ${usaCrono ? "checked" : ""}><span class="sw"></span> <b>Cronometro</b><span class="muted small">&nbsp;il minuto degli eventi si prende da solo</span></label>
+           <button class="btn verde lg" id="bInizio">${ico("fischietto")} Inizio gara</button><p class="nota">Sospende la chiusura automatica dell'app fino a <b>Fine gara</b>, così con il telefono in tasca non chiede di nuovo accesso e PIN.</p>`}
+      ${R.crono && !R.chiuso ? `<div class="card crono f${R.crono.fase}">
+          <div class="cr-t"><span class="muted">${faseTesto()}</span><b id="crT">${mmss(cronoSec())}</b>${R.crono.fase === 1 && cronoSec() >= meta() * 60 ? `<span class="small muted">recupero (gli eventi restano al ${meta()}')</span>` : ""}</div>
+          ${R.crono.fase === 1 ? `<button class="btn lg" id="bFine1">${ico("fischietto")} Fine primo tempo</button>`
+            : R.crono.fase === "int" ? `<button class="btn verde lg" id="bInizio2">${ico("fischietto")} Inizio secondo tempo</button>`
+            : R.crono.fase === 2 ? `<button class="btn pri lg" id="bFineP">${ico("fischietto")} Fine partita</button>` : ""}
+        </div>` : ""}
       <div class="card risult">
         <div class="sq"><span>${esc(sx)}</span><b>${gsx ?? ""}</b></div>
         <div class="sq"><span>${esc(dx)}</span><b>${gdx ?? ""}</b></div>
@@ -814,10 +853,24 @@ function apriReferto(G, torna) {
     <nav class="barra"><button class="btn" id="bSalvaR">${ico("nuvola")} Salva</button><button class="btn pri" id="bFine">${ico("fischietto")} ${R.chiuso ? "Invia di nuovo" : "Fine gara"}</button></nav>`;
     statoInvio(R);
     $("bInd").onclick = torna;
-    if ($("bInizio")) $("bInizio").onclick = () => { S.partita = { gid: id, inizio: Date.now() }; toast("Gara iniziata: chiusura automatica sospesa fino a Fine gara."); disegna(); };
+    if ($("cCrono")) $("cCrono").onchange = (e) => { usaCrono = e.target.checked; };
+    if ($("bInizio")) $("bInizio").onclick = () => {
+      S.partita = { gid: id, inizio: Date.now() };
+      if (usaCrono) { R.crono = { fase: 1, t1: Date.now() }; salvaPresto(); }
+      toast(usaCrono ? "Gara iniziata: cronometro partito." : "Gara iniziata: chiusura automatica sospesa fino a Fine gara."); disegna();
+    };
+    if ($("bFine1")) $("bFine1").onclick = () => { R.crono.fase = "int"; R.crono.f1 = Date.now(); salvaPresto(); disegna(); };
+    if ($("bInizio2")) $("bInizio2").onclick = () => { R.crono.fase = 2; R.crono.t2 = Date.now(); salvaPresto(); toast(`Secondo tempo: il cronometro riparte dal ${meta()}'.`); disegna(); };
+    if ($("bFineP")) $("bFineP").onclick = fine;
+    // aggiorna solo il display, senza ridisegnare la pagina (i tocchi non si perdono)
+    clearInterval(cronoTimer);
+    if (R.crono && R.crono.fase !== "fine" && !R.chiuso) cronoTimer = setInterval(() => {
+      const el = $("crT"); if (!el || S.vista !== "referto") return clearInterval(cronoTimer);
+      el.textContent = mmss(cronoSec());
+    }, 1000);
     app().querySelectorAll("[data-sub]").forEach((b) => (b.onclick = () => { R.gol_subiti = Math.max(0, Math.min(50, (R.gol_subiti ?? 0) + +b.dataset.sub)); salvaPresto(); disegna(); }));
     app().querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => { R.recupero = Math.max(0, Math.min(20, (R.recupero || 0) + +b.dataset.rec)); salvaPresto(); disegna(); }));
-    app().querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => evento({ tipo: b.dataset.add, minuto: null, giocatore_id: null, entra_id: null, rigore: 0 }, null)));
+    app().querySelectorAll("[data-add]").forEach((b) => (b.onclick = () => evento({ tipo: b.dataset.add, minuto: minutoOra(), giocatore_id: null, entra_id: null, rigore: 0 }, null)));
     app().querySelectorAll("[data-ev]").forEach((b) => (b.onclick = () => evento({ ...R.eventi[+b.dataset.ev] }, +b.dataset.ev)));
     $("bSalvaR").onclick = async () => { if (await inviaReferto(R)) toast("Referto salvato su Drive (il PC lo applica dopo Fine gara)."); };
     $("bFine").onclick = fine;
@@ -829,7 +882,7 @@ function apriReferto(G, torna) {
     foglio.className = "foglio";
     foglio.innerHTML = `<div class="fbox" role="dialog" aria-label="${esc(l)}">
       <h3>${ico(ic)} ${esc(l)}</h3>
-      <label class="campo"><span>Minuto${e.tipo === "SOST" ? "" : " (facoltativo)"}</span><input type="number" inputmode="numeric" id="eMin" min="0" max="${R.durata_base + (R.recupero || 0) + 30}" value="${e.minuto ?? ""}"></label>
+      <label class="campo"><span>Minuto${e.tipo === "SOST" ? "" : " (facoltativo)"}${idx == null && R.crono && R.crono.fase !== "fine" && e.minuto != null ? " · dal cronometro, puoi correggerlo" : ""}</span><input type="number" inputmode="numeric" id="eMin" min="0" max="${R.durata_base + (R.recupero || 0) + 30}" value="${e.minuto ?? ""}"></label>
       ${e.tipo === "GOL" ? `<label class="campo"><span>Marcatore</span><select id="eG">${opz(e.giocatore_id)}</select></label>
           <label class="interr"><input type="checkbox" id="eRig" ${e.rigore ? "checked" : ""}><span class="sw"></span> Su rigore</label>` : ""}
       ${e.tipo === "SOST" ? `<label class="campo"><span>Esce</span><select id="eG">${opz(e.giocatore_id)}</select></label>
@@ -851,10 +904,12 @@ function apriReferto(G, torna) {
       if (idx != null) R.eventi[idx] = x; else R.eventi.push(x);
       chiudi(); salvaPresto(); disegna();
     };
-    setTimeout(() => $("eMin")?.focus(), 50);
+    if (e.minuto == null) setTimeout(() => $("eMin")?.focus(), 50);
   };
 
   const fine = async () => {
+    if (R.crono && (R.crono.fase === 1 || R.crono.fase === "int") && !confirm(`Il cronometro è ancora ${R.crono.fase === 1 ? "nel primo tempo" : "all'intervallo"}. Chiudere la gara adesso?`)) return;
+    if (R.crono && R.crono.fase !== "fine") { fermaCrono(); salvaPresto(); disegna(); }
     if (R.gol_subiti == null) return toast("Indica i gol subiti (anche 0).", true);
     const err = erroriReferto(R, G);
     if (err.length) return toast("Referto: " + err[0] + ".", true);
