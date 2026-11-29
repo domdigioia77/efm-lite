@@ -79,8 +79,8 @@ h2.sez .n{font:600 14px Barlow;color:var(--muted);text-transform:none;letter-spa
 .pallini i.on{background:var(--giallo);border-color:var(--giallo)}
 .pallini.scuoti{animation:scuoti .4s}
 @keyframes scuoti{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
-.tastiera{display:grid;grid-template-columns:repeat(3,76px);gap:12px;justify-content:center}
-.tastiera button{height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:600 26px "Barlow Condensed",Barlow,sans-serif;cursor:pointer}
+.tastiera{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;justify-content:center}
+.tastiera button{width:72px;height:72px;aspect-ratio:1;padding:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:600 26px "Barlow Condensed",Barlow,sans-serif;cursor:pointer}
 .tastiera button:active{background:rgba(255,255,255,.22)}
 .tastiera button.az{border-color:transparent;background:transparent;display:grid;place-items:center}
 .tastiera button.ok{background:var(--giallo);border-color:var(--giallo-b);color:var(--giallo-ink)}

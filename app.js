@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "1.9";
+const VERSIONE = "1.10";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -939,14 +939,14 @@ async function riaccedi() {
 const MESI_L = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 const fmt1 = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace(".", ",");
 const esitoG = (g) => !g.ref || g.gf == null || g.gs == null ? null : g.gf > g.gs ? "V" : g.gf < g.gs ? "P" : "N";
-let statTab = "gare", statComp = "", statApp = new Set(["ROSA"]);
+let statTab = "gare", statComp = "", classComp = "", statApp = new Set(["ROSA"]);
 const APP_F = [["ROSA", "Rosa"], ["FUORI_ROSA", "Fuori rosa"], ["USCITO", "Usciti"]];
 const filtroApp = () => `<div class="chips" role="group" aria-label="Chi mostrare">${APP_F.map(([k, l]) => `<button class="chip ${statApp.has(k) ? "on" : ""}" data-fa="${k}" aria-pressed="${statApp.has(k)}">${l}</button>`).join("")}</div>`;
 
 function apriStat(tab = statTab) {
   S.vista = "stat"; statTab = tab;
-  const T = S.D.stat, gio = T.giocatori.map((x) => ({ ...x, app: x.app || "ROSA", p: x.cognome ? x : persona(x.id) })).filter((x) => x.p);
-  const scelti = gio.filter((x) => statApp.has(x.app));
+  const T = S.D.stat, gioAll = T.giocatori.map((x) => ({ ...x, app: x.app || "ROSA", p: x.cognome ? x : persona(x.id) })).filter((x) => x.p);
+  const gio = gioAll, scelti = gio.filter((x) => statApp.has(x.app));
   const tabs = [["gare", "palla", "Gare"], ["class", "coppa", "Classifiche"], ["pres", "presenze", "Presenze"], ["gioc", "persone", "Giocatori"]];
   let corpo = "";
   if (tab === "gare") {
@@ -964,10 +964,15 @@ function apriStat(tab = statTab) {
         <span class="a"><b>${esc(g.avv || "–")}</b><small>${g.ct === "T" ? "trasferta" : g.ct === "C" ? "casa" : ""}${g.ct ? " · " : ""}${esc(COMP[g.comp]?.[1] || "")}${g.conta ? "" : " · non conteggiata"}</small></span>
         ${e ? `<span class="ris ${e}">${g.gf}–${g.gs}</span>` : `<span class="ris">–</span>`}</div>`; }).join("")}</div>` : `<div class="vuoto">Nessuna gara giocata.</div>`}`;
   } else if (tab === "class") {
+    // per competizione: titolari, minuti, gol e cartellini delle sole gare di quel tipo (le presenze agli allenamenti restano uguali)
+    const PC_ = classComp && T.perComp?.[classComp];
+    const gio = PC_ ? gioAll.map((x) => { const v = PC_.g[x.id] || [0, 0, 0, 0, 0]; return { ...x, tit: v[0], min: v[1], gol: v[2], amm: v[3], esp: v[4] }; }) : gioAll;
+    const nG = PC_ ? PC_.nG : T.nG;
     const cat = [["Presenze allenamento", (x) => x.pp, (x) => fmt1(x.pp, 0) + "%"], ["Ultimi 9 allenamenti", (x) => x.ult, (x) => x.ult + "%"],
-      ["Più titolari", (x) => x.tit, (x) => `${x.tit}/${T.nG}`], ["Minuti giocati", (x) => x.min, (x) => x.min + "'"],
+      ["Più titolari", (x) => x.tit, (x) => `${x.tit}/${nG}`], ["Minuti giocati", (x) => x.min, (x) => x.min + "'"],
       ["Marcatori", (x) => x.gol, (x) => x.gol], ["Più ammoniti", (x) => x.amm * 10 + x.esp * 30, (x) => `${x.amm}<i class="yc"></i>${x.esp ? ` ${x.esp}<i class="rc"></i>` : ""}`]];
-    corpo = cat.map(([t, f, v], i) => {
+    corpo = (T.perComp ? `<div class="chips" role="group" aria-label="Competizione">${[["", "Tutte"], ["CAMP", "Campionato"], ["COPPA", "Coppa"], ["AMI", "Amichevole"]].map(([k, l]) =>
+        `<button class="chip ${classComp === k ? "on" : ""}" data-cc="${k}" aria-pressed="${classComp === k}">${l}</button>`).join("")}</div>` : "") + cat.map(([t, f, v], i) => {
       const L = gio.filter((x) => x.app === "ROSA").sort((a, b) => f(b) - f(a) || a.p.cognome.localeCompare(b.p.cognome)).filter((x) => f(x) > 0);
       return `<div class="card ccl"><h3>${t}</h3>${L.length ? `<div class="ccll">${L.map((x, k) => `<div class="rk ${k >= 5 ? "oltre" : ""}"><span class="n">${k + 1}</span><span class="t"><b>${esc(x.p.cognome)}</b> ${esc(x.p.nome[0] || "")}.</span><b>${v(x)}</b></div>`).join("")}</div>
         ${L.length > 5 ? `<button class="btn tutti" data-tutti="${L.length}" aria-expanded="false">Mostra tutti (${L.length})</button>` : ""}` : `<p class="muted" style="margin:0">— ancora nessuno —</p>`}</div>`;
@@ -988,7 +993,7 @@ function apriStat(tab = statTab) {
   }
   app().innerHTML = testata("Statistiche", `Stagione ${S.D.stagione.nome} · dati del ${dataIt(S.D.creato)}`, `<button class="ib" id="bInd" aria-label="Indietro">${ico("indietro")}</button>`) + `
     <section class="pag"><div class="tabs"><div class="seg st4">${tabs.map(([k, ic, l]) => `<button data-st="${k}" class="${k === tab ? "on" : ""}">${ico(ic)}<span>${l}</span></button>`).join("")}</div></div>
-      ${corpo}<p class="piede">${tab === "class" ? "Giocatori della rosa, tutte le competizioni" : tab === "gare" ? "Gare giocate fino all'ultimo aggiornamento del PC" : "Presenze fino all'ultimo aggiornamento del PC"}</p></section>`;
+      ${corpo}<p class="piede">${tab === "class" ? (classComp ? `Giocatori della rosa · gare di ${COMP[classComp][1].toLowerCase()} (le presenze agli allenamenti valgono per tutte)` : "Giocatori della rosa, tutte le competizioni") : tab === "gare" ? "Gare giocate fino all'ultimo aggiornamento del PC" : "Presenze fino all'ultimo aggiornamento del PC"}</p></section>`;
   $("bInd").onclick = vaiHome;
   app().querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => { apriStat(b.dataset.st); window.scrollTo(0, 0); }));
   app().querySelectorAll("[data-tutti]").forEach((b) => (b.onclick = () => {
@@ -997,6 +1002,7 @@ function apriStat(tab = statTab) {
     b.setAttribute("aria-expanded", ap);
     if (!ap) b.closest(".ccl").scrollIntoView({ block: "nearest" });
   }));
+  app().querySelectorAll("[data-cc]").forEach((b) => (b.onclick = () => { classComp = b.dataset.cc; apriStat("class"); }));
   app().querySelectorAll("[data-fc]").forEach((b) => (b.onclick = () => { statComp = b.dataset.fc; apriStat("gare"); }));
   app().querySelectorAll("[data-fa]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.fa;
