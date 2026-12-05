@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.0";
+const VERSIONE = "2.1";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -22,6 +22,11 @@ const BLOCCO_MINUTI = 5;          // in background per più di 5 minuti: si rich
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ICO = {"home":"<path d=\"M3 11 12 3l9 8\"/><path d=\"M5 10v10h14V10\"/>","palla":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m12 7.5 4 3-1.5 4.5h-5L8 10.5Z\"/>","coppa":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0Z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","amichevole":"<path d=\"m3 11 4-4 3 2 2-1 3 1 6 5-3 3\"/><path d=\"m7 7-4 4 3 3M10 14l2 2M12 12l3 3M14 10l3 3\"/>","calendario":"<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/>","torta":"<path d=\"M4 20h16v-7H4Z\"/><path d=\"M4 15.5c2 1.5 4 1.5 5.3 0s4-1.5 5.4 0 4 1.5 5.3 0M8 13v-3M12 13v-3M16 13v-3M8 7.5v-.01M12 7.5v-.01M16 7.5v-.01\"/>","salva":"<path d=\"M5 4h11l3 3v13H5Z\"/><path d=\"M8 4v5h7V4M8 20v-6h8v6\"/>","indietro":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","sblocca":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 7.5-2\"/>","nuvola":"<path d=\"M7 18a5 5 0 0 1-.8-9.9A6 6 0 0 1 17.7 9 4.5 4.5 0 0 1 17 18Z\"/>","nuvolaGiu":"<path d=\"M7 17a5 5 0 0 1-.8-9.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17.5 17\"/><path d=\"M12 11v9M8.5 16.5 12 20l3.5-3.5\"/>","orologio":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","avviso":"<path d=\"M12 3 2 20h20Z\"/><path d=\"M12 9v5M12 17v.01\"/>","fatto":"<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>","chiudi":"<path d=\"M6 6l12 12M18 6 6 18\"/>","piu":"<path d=\"M12 5v14M5 12h14\"/>","casa":"<path d=\"M3 11 12 3l9 8\"/><path d=\"M5 10v10h5v-6h4v6h5V10\"/>","trasferta":"<path d=\"M3 16V9l3-4h9l3 4h3v7\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6M3 11h18\"/>","report":"<path d=\"M6 3h9l4 4v14H6Z\"/><path d=\"M14 3v5h5M9 12h7M9 15.5h7M9 19h4\"/>","staff":"<circle cx=\"12\" cy=\"7\" r=\"3.5\"/><path d=\"M5 21v-2a7 7 0 0 1 14 0v2\"/><path d=\"m10.5 13 1.5 3 1.5-3\"/>","inf":"<path d=\"M12 4v16M4 12h16\"/>","sq":"<path d=\"M6 6l12 12M18 6 6 18\"/>","ass":"<path d=\"M5 12h14\"/>","lucchetto":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","aggiorna":"<path d=\"M20 12a8 8 0 1 1-2.3-5.6\"/><path d=\"M20 4v5h-5\"/>","cerca":"<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/>","immagine":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.8\"/><path d=\"m20.5 16-5-5-9 8.5\"/>","condividi":"<circle cx=\"18\" cy=\"5.5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"18.5\" r=\"2.5\"/><path d=\"m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1\"/>","scarica":"<path d=\"M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14\"/>","canc":"<path d=\"M9 5h11v14H9l-6-7Z\"/><path d=\"m12 9 5 6M17 9l-5 6\"/>","presenze":"<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 4V2.8h6V4M8.5 12.5l2.3 2.3 4.7-4.8\"/>","elimina":"<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>","maglia":"<path d=\"M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0Z\"/>","bersaglio":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","fischietto":"<path d=\"M3 11a5 5 0 0 0 9.5 2.2L21 11V7H8a5 5 0 0 0-5 4Z\"/><circle cx=\"8\" cy=\"12\" r=\"1.5\"/><path d=\"M14 7V4\"/>","cambio":"<path d=\"M7 4v13M3.5 13.5 7 17l3.5-3.5M17 20V7M13.5 10.5 17 7l3.5 3.5\"/>","gialla":"<rect x=\"7\" y=\"3.5\" width=\"10\" height=\"17\" rx=\"1.5\" fill=\"#F2C230\" stroke=\"#B8901A\"/>","rossa":"<rect x=\"7\" y=\"3.5\" width=\"10\" height=\"17\" rx=\"1.5\" fill=\"#D23C3C\" stroke=\"#9E2424\"/>","grafico":"<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>","prec":"<path d=\"M15 6l-6 6 6 6\"/>","succ":"<path d=\"M9 6l6 6-6 6\"/>","alfa":"<path d=\"M4 17 7.5 7l3.5 10M5.2 13.5h4.6M14 7h6l-6 10h6\"/>","distinta":"<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 4V2.8h6V4M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5\"/>","persone":"<circle cx=\"9\" cy=\"8\" r=\"3.3\"/><path d=\"M3 20v-1.5a6 6 0 0 1 12 0V20\"/><path d=\"M16 4.6a3.3 3.3 0 0 1 0 6.6M21 20v-1.5a6 6 0 0 0-3.5-5.5\"/>"};
+Object.assign(ICO, {
+  matita: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  annulla: '<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/>',
+  posizione: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
+});
 const ico = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n] || ""}</svg>`;
 const GIORNI = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
 const GG = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
@@ -375,7 +380,7 @@ function vaiHome() {
     const d = dataDa(g.data), n = (g.convocati || []).length, tra = giorniA(g.data);
     return `<button class="gara" data-g="${esc(g.file || "id" + g.id)}">
       <span class="gg"><small>${GG[d.getDay()]}</small><b>${d.getDate()}</b><em>${MESI[d.getMonth()]}</em></span>
-      <span class="info"><b>${esc(g.avversario || "Avversario da definire")}</b>
+      <span class="info"><b>${logoSq(g.avversario, "sqmini")}${esc(g.avversario || "Avversario da definire")}</b>
         <span>${ico(g.casa_trasferta === "T" ? "trasferta" : "casa")}${g.casa_trasferta === "T" ? "Trasferta" : g.casa_trasferta === "C" ? "Casa" : "–"} · ${esc(COMP[g.competizione]?.[1] || "")}${g.ora_inizio ? " · ore " + esc(g.ora_inizio) : ""}</span>
         <span>${g.attesa ? `<span class="etc att">${ico("orologio")}In attesa del PC</span>` : ""}${tra === 0 ? `<span class="etc">Oggi</span>` : tra === 1 ? `<span class="etc">Domani</span>` : ""}</span></span>
       <span class="dx"><span class="bd ${n ? "" : "mute"}" style="${n ? "background:var(--accent)" : ""}">${n}</span><small>conv.</small></span>
@@ -420,6 +425,15 @@ const nomeBreve = (p) => p ? `${p.cognome} ${p.nome ? p.nome[0] + "." : ""}` : "
 /* ============================================================
    GARA: pagina della gara con Dati, Convocati, Formazione, Compiti, Referto
    ============================================================ */
+/* Rubrica delle squadre dal PC (EFM 0.24): n nome, s Società, i indirizzo del campo, sel stagione in corso, l logo */
+const squadre = () => S.D?.squadre || (S.D?.avversari || []).map((n) => ({ n, s: "", i: "", sel: true, l: null }));
+const sqDi = (nome) => { const n = String(nome || "").trim().toUpperCase(); return n ? squadre().find((x) => x.n.toUpperCase() === n) || null : null; };
+const logoSq = (nome, cls = "sqlogo") => { const x = sqDi(nome); return x?.l ? `<img class="${cls}" src="${esc(x.l)}" alt="">` : ""; };
+/** Campo proposto: in casa il nostro (Impostazioni › Squadra sul PC), in trasferta quello dell'avversario. */
+const campoAuto = (avv, ct) => ct === "T" ? sqDi(avv)?.i || "" : S.D?.casa?.campo || "";
+const nomeComp = (forma, nome) => [forma, nome].filter(Boolean).join(" ");
+const linkMaps = (luogo) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(luogo);
+
 function apriGara(g, vistaIniziale = null) {
   S.vista = "gara";
   const nuova = !g;
@@ -434,6 +448,9 @@ function apriGara(g, vistaIniziale = null) {
   if (!E.durata) E.durata = S.D.gare.find((x) => x.id === E.id)?.durata || S.D.durata_default || 90;
   const orig = g ? (g.orig ? JSON.parse(JSON.stringify(g.orig)) : null) : null;
   let vista = vistaIniziale || (nuova ? "dati" : "hub"), salvata = !nuova, filtro = "";
+  // campo cambiato a mano (matita): vale solo per questa gara e non segue più avversario e casa/trasferta
+  let campoMan = !!E.campo && E.campo !== campoAuto(E.avversario, E.casa_trasferta);
+  if (!E.campo && !campoMan) E.campo = campoAuto(E.avversario, E.casa_trasferta);
   const conv = new Map((E.convocati || []).map((c) => [c.id, c]));
   const LD = S.D.lista;   // dati della Lista gara (solo se attivati sul PC)
   if (LD && !("lista" in E)) E.lista = null;
@@ -484,7 +501,9 @@ function apriGara(g, vistaIniziale = null) {
         : R ? (R.chiuso ? "inviato al PC con Fine gara" : `in corso · ${R.eventi.length} eventi`) : "da compilare";
       corpo = `<div class="card riass">
           <div><b>${esc(giornoData(E.data || oggi))}</b>${E.ora_inizio ? ` · ore ${esc(E.ora_inizio)}` : ""}</div>
-          <div class="muted">${E.casa_trasferta === "T" ? "In trasferta" : "In casa"} · ${esc(COMP[E.competizione]?.[1] || "")}${E.campo ? " · " + esc(E.campo) : ""}</div></div>
+          <div class="muted">${E.casa_trasferta === "T" ? "In trasferta" : "In casa"} · ${esc(COMP[E.competizione]?.[1] || "")}</div>
+          ${E.avversario ? `<div class="avvriga">${logoSq(E.avversario)}<b>${esc(E.avversario)}</b></div>` : ""}
+          ${E.campo ? `<a class="maps" href="${esc(linkMaps(E.campo))}" target="_blank" rel="noopener">${ico("posizione")}<span>${esc(E.campo)}</span><small>Maps</small></a>` : ""}</div>
         <div class="tiles">
           ${tile("dati", "calendario", "Dati gara", E.data ? `${dataIt(E.data)}${E.ora_presentazione ? " · pres. " + esc(E.ora_presentazione) : ""}` : "da compilare")}
           ${tile("conv", "persone", "Convocati", n ? `${n} convocati` : "nessuno")}
@@ -500,14 +519,17 @@ function apriGara(g, vistaIniziale = null) {
           <label class="campo"><span>Ora presentazione</span><input type="time" name="ora_presentazione" value="${esc(E.ora_presentazione)}"></label>
           <label class="campo"><span>Ora inizio gara</span><input type="time" name="ora_inizio" value="${esc(E.ora_inizio)}"></label>
         </div>
-        <label class="campo"><span>Avversario</span><input name="avversario" list="lAvv" value="${esc(E.avversario)}" autocapitalize="characters"></label>
-        <label class="campo"><span>Campo (luogo)</span><input name="campo" list="lCampi" value="${esc(E.campo)}"></label>
+        <label class="campo"><span>Avversario</span><div class="avvbox"><span id="avvLogo">${logoSq(E.avversario)}</span><input name="avversario" list="lAvv" value="${esc(E.avversario)}" autocapitalize="characters" placeholder="${squadre().some((x) => x.sel) ? "tocca per l'elenco o scrivi" : ""}"></div></label>
+        <div class="campo"><span>Campo (luogo) <small class="muted" id="campoInfo"></small></span><div class="campobox">
+          <input name="campo" id="campoIn" list="lCampi" value="${esc(E.campo)}" ${campoMan ? "" : "readonly"} class="${campoMan ? "" : "auto"}">
+          ${campoMan ? `<button type="button" class="ib" id="campoAuto" aria-label="Torna al campo proposto">${ico("annulla")}</button>` : `<button type="button" class="ib" id="campoMod" aria-label="Cambia il campo solo per questa gara">${ico("matita")}</button>`}
+          ${E.campo ? `<a class="ib" id="campoMaps" href="${esc(linkMaps(E.campo))}" target="_blank" rel="noopener" aria-label="Apri in Google Maps">${ico("posizione")}</a>` : ""}</div></div>
         <div class="campo"><span>Si gioca</span><div class="seg" id="sCT">
           <button type="button" data-v="C" class="${E.casa_trasferta !== "T" ? "on" : ""}">${ico("casa")} In casa</button>
           <button type="button" data-v="T" class="${E.casa_trasferta === "T" ? "on" : ""}">${ico("trasferta")} In trasferta</button></div></div>
         <div class="campo"><span>Competizione</span><div class="seg" id="sComp">
           ${Object.entries(COMP).map(([k, [ic, nome]]) => `<button type="button" data-v="${k}" class="${E.competizione === k ? "on" : ""}">${ico(ic)} ${nome}</button>`).join("")}</div></div>
-        <datalist id="lAvv">${S.D.avversari.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <datalist id="lAvv"></datalist>
         <datalist id="lCampi">${S.D.campi.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
       </form>`;
     } else if (vista === "conv") {
@@ -570,7 +592,25 @@ function apriGara(g, vistaIniziale = null) {
       vista = b.dataset.v; disegna(); window.scrollTo(0, 0);
     }));
     if (vista === "dati") {
-      $("sCT").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; E.casa_trasferta = b.dataset.v; salvata = false; disegna(); };
+      $("sCT").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; leggiForm(); E.casa_trasferta = b.dataset.v; if (!campoMan) $("campoIn").value = campoAuto(E.avversario, E.casa_trasferta); salvata = false; disegna(); };
+      // avversario: a campo vuoto le squadre della stagione; scrivendo, tutta la rubrica
+      const aIn = $("fGara").avversario, cIn = $("campoIn");
+      const elenco = () => {
+        const q = aIn.value.trim(), L = squadre();
+        $("lAvv").innerHTML = (q ? L : L.filter((x) => x.sel)).map((x) => `<option value="${esc(x.n)}" label="${esc(nomeComp(x.s, x.n) + (x.i ? " · " + x.i : ""))}">`).join("");
+      };
+      const info = () => {
+        const auto = campoAuto(aIn.value, E.casa_trasferta);
+        $("campoInfo").textContent = campoMan ? "· solo per questa gara" : E.casa_trasferta === "T" ? (auto ? "· dell'avversario" : aIn.value.trim() ? "· indirizzo non in rubrica" : "") : auto ? "· il nostro campo" : "";
+      };
+      aIn.oninput = () => {
+        elenco(); $("avvLogo").innerHTML = logoSq(aIn.value);
+        if (!campoMan) cIn.value = campoAuto(aIn.value, E.casa_trasferta);
+        info();
+      };
+      elenco(); info();
+      if ($("campoMod")) $("campoMod").onclick = () => { leggiForm(); campoMan = true; disegna(); const c = $("campoIn"); c.focus(); c.select(); };
+      if ($("campoAuto")) $("campoAuto").onclick = () => { leggiForm(); campoMan = false; $("campoIn").value = campoAuto(E.avversario, E.casa_trasferta); salvata = false; disegna(); };
       $("sComp").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; E.competizione = b.dataset.v; salvata = false; disegna(); };
       $("fGara").oninput = () => { salvata = false; };
     }
@@ -717,6 +757,11 @@ function apriGara(g, vistaIniziale = null) {
    stampante Wi-Fi oppure "Salva come PDF" (poi si manda per WhatsApp o mail).
    ============================================================ */
 const docTess = (d) => /^tess/i.test(d.tipo || "");
+/** "ASD PROVA - ASD AVVERSARI": nella Lista gara le squadre con Società + nome. */
+function incontroLista(E) {
+  const noi = nomeComp(S.D.casa?.societa, S.D.stagione.squadra), x = sqDi(E.avversario), avv = E.avversario ? nomeComp(x?.s, x?.n || E.avversario) : "…";
+  return (E.casa_trasferta === "T" ? `${avv} - ${noi}` : `${noi} - ${avv}`).toUpperCase();
+}
 function docLista(pid, L, data, tess) {
   const docs = S.D.lista?.anag?.[pid]?.docs || [];
   const scelto = docs.find((d) => d.id === (L?.doc || {})[pid]);
@@ -741,7 +786,7 @@ function vistaLista(E, conv) {
   const infoStaff = (pid) => { if (!pid) return ""; const a = LD.anag?.[pid] || {}; return `<div class="lginfo">${a.tst ? `Sett. Tecn. N° <b>${esc(a.tst)}</b>` : a.m ? `Matr. <b>${esc(a.m)}</b>` : `<span class="lgerr">manca la matricola</span>`}</div>${selDoc(pid, !a.tst)}`; };
   return `<div class="card lgint">
       <small>${esc(LD.ente || "")}</small><b>${esc(LD.societa || "")}</b>
-      <div class="muted">${esc((E.casa_trasferta === "T" ? `${E.avversario || "…"} - ${S.D.stagione.squadra}` : `${S.D.stagione.squadra} - ${E.avversario || "…"}`).toUpperCase())}</div>
+      <div class="muted">${esc(incontroLista(E))}</div>
       ${E.note ? `<div class="muted small">del campionato ${esc(E.note)}</div>` : ""}
       <label class="campo"><span>Distinta n° <small class="muted">(se c'è)</small></span><input data-ld="distinta" value="${esc(L.distinta || "")}" inputmode="numeric" maxlength="30"></label>
     </div>
@@ -789,7 +834,6 @@ function stampaLista(E, conv) {
   };
   const staff = Object.entries(LD.ruoli || {}).map(([k, t]) => { const p = L.ruoli?.[k] ? per(L.ruoli[k]) : null;
     return `<div><span>${k === "uff" ? '<i class="ast">*</i>' : ""}${esc(t)}: ${p ? esc(nomeM(p)) : ""}</span><span>${destra(p)}</span></div>`; }).join("");
-  const noi = S.D.stagione.squadra, avv = E.avversario || "…";
   document.getElementById("stampa")?.remove();
   const el = document.createElement("div");
   el.id = "stampa"; el.className = "lgstampa";
@@ -799,7 +843,7 @@ function stampaLista(E, conv) {
       <div class="dx">${S.D.logo ? `<img src="${esc(S.D.logo)}" alt="">` : ""}</div></div>
     <div class="llato">Le indicazioni che seguono il nominativo sono: (Tess.) Tesseramento in corso, (R) Riserva, (P) Portiere</div>
     <div class="lcor">
-      <div class="lint"><div>Distinta dei/delle giuocatori/trici partecipanti alla gara <b class="g">${esc((E.casa_trasferta === "T" ? `${avv} - ${noi}` : `${noi} - ${avv}`).toUpperCase())}</b></div>
+      <div class="lint"><div>Distinta dei/delle giuocatori/trici partecipanti alla gara <b class="g">${esc(incontroLista(E))}</b></div>
         <div>del campionato <b>${esc(E.note || "")}</b></div><div>da disputare il <b>${dmy(E.data)} ${esc(E.ora_inizio || "")}</b></div><div>presso <b>${esc((E.campo || "").toUpperCase())}</b></div></div>
       <table><colgroup>${col}</colgroup><thead>
         <tr><th rowspan="2">N° del<br>Ruolo</th><th rowspan="2">Data di nascita</th><th rowspan="2">Cognome e nome</th><th rowspan="2">Capitano<br>V. Cap.</th><th rowspan="2">N. Matricola<br>F.I.G.C.</th><th colspan="3">Documento di identificazione</th><th rowspan="2">Espulsi</th><th rowspan="2">Ammoniti</th></tr>
