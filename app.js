@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.2";
+const VERSIONE = "2.3";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -73,6 +73,8 @@ function azzera() {
   S = { disp: S?.disp || null, token: null, scade: 0, lite: null, bin: null, sale: null, chiave: null, D: null, pend: {}, ref: {}, partita: null, modello: "", errori: 0, attesa: 0, vista: null };
 }
 azzera();
+// l'app si apre anche senza linea (serve per riprendere una partita al campo)
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 /* ---------- accesso Google ---------- */
 let tokenClient = null;
@@ -187,12 +189,32 @@ function schermataAccesso(errore = "") {
   app().innerHTML = `<section class="accesso">
     ${icona}
     <h1>EFM <em>Lite</em></h1>
-    <p>Gare e convocazioni di Easy Football Manager. Ogni volta: accesso Google e PIN dell'app del PC (o l'impronta, se attivata). Sul telefono non restano dati.</p>
+    <p>Gare e convocazioni di Easy Football Manager. Ogni volta: accesso Google e PIN dell'app del PC (o l'impronta, se attivata). Sul telefono non restano dati, tranne la partita in corso (cifrata) fino a fine gara.</p>
     ${errore ? `<div class="err" role="alert">${esc(errore)}</div>` : ""}
+    ${partita.leggi()?.bin ? `<div class="card riprendi"><b>${ico("orologio")} Partita in corso</b><span>Il referto è al sicuro sul telefono: riprendilo anche senza linea, con il PIN o l'impronta.</span>
+      <button class="btn verde lg" id="bRiprendi">${ico("fischietto")} Riprendi la partita</button></div>` : ""}
     <button class="btn pri lg" id="bAccedi">${ico("sblocca")} Accedi con Google</button>
     <span class="ver">EFM Lite ${VERSIONE}</span>
   </section>`;
   $("bAccedi").onclick = accedi;
+  if ($("bRiprendi")) $("bRiprendi").onclick = riprendiSenzaLinea;
+}
+
+/** Riapertura durante una partita senza Google (anche senza linea): dati dalla copia cifrata sul telefono. */
+async function riprendiSenzaLinea() {
+  try {
+    if (!window.sodium) throw new Error("Componente di cifratura non caricato: ricarica la pagina.");
+    await sodium.ready;
+    const d = partita.leggi();
+    if (!d?.bin) throw new Error("Nessuna partita da riprendere.");
+    S.bin = daB64(d.bin);
+    if (dec.decode(S.bin.slice(0, 8)) !== MAGIC) throw new Error("La copia sul telefono non è leggibile.");
+    S.sale = S.bin.slice(8, 8 + sodium.crypto_pwhash_SALTBYTES);
+    S.lite = d.file || null;
+    S.offline = true;
+    S.modello = await modelloTelefono();
+    schermataPin();
+  } catch (e) { schermataAccesso(e.message); }
 }
 
 function attesa(testo) {
@@ -273,7 +295,7 @@ function schermataPin(err = "") {
       $("pall").classList.remove("scuoti"); void $("pall").offsetWidth; $("pall").classList.add("scuoti");
       return;
     }
-    S.chiave = k; S.errori = 0; S.salePin = S.sale; S.bin = null;
+    S.chiave = k; S.errori = 0; S.salePin = S.sale; S.binFile = S.bin; S.bin = null;
     try {
       S.D = JSON.parse(testo);
     } catch (e) { schermataAccesso("I dati scaricati non sono leggibili."); return; }
@@ -281,14 +303,24 @@ function schermataPin(err = "") {
     if ((S.D.bloccati || []).includes(S.disp)) {
       azzera();
       impronta.disattiva(true);
+      partita.cancella();
       app().innerHTML = `<section class="accesso">${icona}<h1>EFM <em>Lite</em></h1>
         <div class="err" role="alert">Questo telefono è stato <b>bloccato</b> dall'app del PC: i dati non si possono aprire qui.</div>
         <p>Se è un errore, sbloccalo dal PC in Impostazioni › Telefono.</p></section>`;
       return;
     }
-    await caricaInAttesa();
-    segnaAccesso();
+    if (!S.offline) { await caricaInAttesa(); segnaAccesso(); } else S.pend = {};
+    // partita in corso salvata sul telefono: si torna lì, con il cronometro che scorre
+    const gid = partita.ripristina();
+    const G = gid != null ? gare().find((x) => x.id === gid) : null;
+    if (G) {
+      apriReferto(G, () => apriGara(gare().find((x) => x.id === gid) || G, "hub"));
+      toast(S.offline ? "Partita ripresa dal telefono: si salva su Drive quando torna la linea." : "Partita ripresa: niente è andato perso.");
+      if (invioRef && !S.offline) inviaReferto(invioRef, true);
+      return;
+    }
     vaiHome();
+    if (invioRef && !S.offline) inviaReferto(invioRef, true);
     // primo accesso: si propone l'impronta (una volta sola), se il telefono ha il lettore
     if (!conPin && !impronta.attiva() && !impronta.chiesta() && await impronta.possibile()) foglioImpronta({ pin: pinUsato, primo: true, fatto: () => { if (S.vista === "home") vaiHome(); } });
   };
@@ -330,6 +362,70 @@ function idDispositivo() {
     return id;
   } catch (e) { return S.disp || nuovo(); }
 }
+/* ============================================================
+   Partita in corso al sicuro sul telefono
+   Dal momento in cui si tocca il referto fino a quando è chiuso e arrivato su Drive,
+   ogni modifica (evento, tempi del cronometro, gol subiti, recupero) viene scritta SUBITO
+   in "efm_partita", cifrata con la chiave del PIN. Insieme c'è il file dei dati come
+   scaricato da Drive (già cifrato con il PIN), così l'app si riapre anche senza linea.
+   Se l'app si chiude, alla riapertura si torna alla partita con il cronometro che scorre.
+   A referto chiuso e arrivato su Drive la copia viene cancellata.
+   ============================================================ */
+const PARTITA_KEY = "efm_partita";
+const partita = {
+  leggi() { try { const d = JSON.parse(localStorage.getItem(PARTITA_KEY) || "null"); return d?.v === 1 ? d : null; } catch (e) { return null; } },
+  scrivi(d) {
+    try { localStorage.setItem(PARTITA_KEY, JSON.stringify(d)); return true; }
+    catch (e) {   // spazio pieno: almeno il referto, senza la copia dei dati per riaprire senza linea
+      if (d.bin) { try { delete d.bin; localStorage.setItem(PARTITA_KEY, JSON.stringify(d)); return true; } catch (e2) { /* niente */ } }
+      return false;
+    }
+  },
+  /** Scrive subito il referto R (sincrono: se l'app si chiude un attimo dopo, è già salvato). */
+  salva(R) {
+    if (!S.chiave || !S.salePin) return;
+    const sale = b64(S.salePin);
+    let d = this.leggi();
+    if (!d || d.sale !== sale) d = { v: 1, sale, refs: {} };
+    if (S.binFile) {   // il file dei dati si converte una volta sola per sessione
+      if (this.binDi !== S.binFile) { this.binDi = S.binFile; this.binB64 = b64(S.binFile); }
+      d.bin = this.binB64;
+    }
+    if (S.lite) d.file = { id: S.lite.id, parents: S.lite.parents, name: S.lite.name };
+    const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
+    const dentro = JSON.stringify({ R, pend: S.pend[fileR(R.gara_id)]?.id || null });
+    d.refs[R.gara_id] = { nonce: b64(nonce), box: b64(sodium.crypto_secretbox_easy(enc.encode(dentro), nonce, S.chiave)), t: Date.now() };
+    if (!this.scrivi(d) && !this.avvisato) { this.avvisato = true; toast("Spazio del telefono pieno: la partita non si può tenere al sicuro sul telefono. Salva su Drive.", true); }
+  },
+  /** Referto chiuso e arrivato su Drive: la sua copia non serve più. */
+  togli(gid) {
+    const d = this.leggi(); if (!d || !d.refs[gid]) return;
+    delete d.refs[gid];
+    if (!Object.keys(d.refs).length) localStorage.removeItem(PARTITA_KEY); else this.scrivi(d);
+  },
+  cancella() { try { localStorage.removeItem(PARTITA_KEY); } catch (e) { /* niente */ } },
+  /** Dopo il PIN: rimette in memoria i referti salvati sul telefono. Restituisce la gara in corso (o null). */
+  ripristina() {
+    const d = this.leggi(); if (!d) return null;
+    if (d.sale !== b64(S.salePin)) {   // fatto con un altro PIN: non si può più aprire
+      this.cancella(); toast("La copia della partita sul telefono era del PIN di prima: non si può aprire.", true); return null;
+    }
+    let inCorso = null, tIn = 0;
+    for (const [gid, x] of Object.entries(d.refs)) {
+      let v;
+      try { v = JSON.parse(dec.decode(sodium.crypto_secretbox_open_easy(daB64(x.box), daB64(x.nonce), S.chiave))); } catch (e) { continue; }
+      const R = v.R;
+      if (R.inviato) R.inviato = new Date(R.inviato);
+      S.ref[gid] = R;
+      const nome = fileR(+gid);
+      if (v.pend && !S.pend[nome]) S.pend[nome] = { id: v.pend, p: JSON.parse(JSON.stringify(R)) };
+      R.daInviare = true; invioRef = R;          // si rimanda su Drive appena possibile
+      if (!R.chiuso && x.t > tIn) { inCorso = +gid; tIn = x.t; }
+    }
+    return inCorso;
+  },
+};
+
 /* ============================================================
    Accesso con l'impronta (WebAuthn + estensione PRF)
    - l'impronta non esce mai dal telefono: il telefono la controlla e, solo se è giusta,
@@ -1046,6 +1142,8 @@ async function inviaReferto(R, silenzioso = false) {
     const r = await carica(nome, S.lite.parents[0], chiudiFile(JSON.stringify(p)), S.pend[nome]?.id);
     S.pend[nome] = { id: r.id || S.pend[nome]?.id, p: JSON.parse(JSON.stringify(R)) };
     R.inviato = new Date(); R.daInviare = false; invioRef = null;
+    if (R.chiuso) partita.togli(R.gara_id);   // arrivato su Drive: la copia sul telefono non serve più
+    else partita.salva(R);                    // (aggiorna il riferimento al file su Drive)
     statoInvio(R);
     return true;
   } catch (e) {
@@ -1060,8 +1158,8 @@ function statoInvio(R) {
   const el = $("refInvio");
   if (!el) return;
   el.innerHTML = R.daInviare
-    ? (R.erroreInvio === "accesso" ? `<span class="avviso err">${ico("avviso")}<span>Accesso Google scaduto: il referto è al sicuro qui, ma non è ancora su Drive.</span></span><button class="btn verde" id="bRinnova">${ico("sblocca")} Rinnova l'accesso e invia</button>`
-      : `<span class="avviso">${ico("orologio")}<span>Nessuna linea: il referto è al sicuro qui e parte da solo quando torna la connessione.</span></span>`)
+    ? (R.erroreInvio === "accesso" ? `<span class="avviso err">${ico("avviso")}<span>Accesso Google scaduto: il referto è al sicuro sul telefono (anche se chiudi l'app), ma non è ancora su Drive.</span></span><button class="btn verde" id="bRinnova">${ico("sblocca")} Rinnova l'accesso e invia</button>`
+      : `<span class="avviso">${ico("orologio")}<span>Nessuna linea: il referto è al sicuro sul telefono (anche se chiudi l'app) e parte da solo quando torna la connessione.</span></span>`)
     : R.inviato ? `<span class="salvato">${ico("nuvola")} Salvato su Drive alle ${pad(R.inviato.getHours())}:${pad(R.inviato.getMinutes())}</span>` : "";
   if ($("bRinnova")) $("bRinnova").onclick = async () => { try { await chiediToken(); await inviaReferto(R); } catch (e) { toast(e.message, true); } };
 }
@@ -1076,7 +1174,7 @@ function apriReferto(G, torna) {
   const R = S.ref[id] || (S.ref[id] = base ? JSON.parse(JSON.stringify(base)) : { gara_id: id, chiuso: false, gol_subiti: null, recupero: 0, durata_base: G.durata || S.D.durata_default || 90, eventi: [] });
   if (R.durata_base == null) R.durata_base = G.durata || 90;
   // cronometro ripreso dopo un riavvio dell'app (stato salvato su Drive con il referto): l'ora di partenza non cambia
-  if (R.crono && R.crono.fase !== "fine" && !R.chiuso && S.partita?.gid !== id) S.partita = { gid: id, inizio: R.crono.t1 };
+  if (!R.chiuso && S.partita?.gid !== id && (R.crono && R.crono.fase !== "fine" || R.iniziata)) S.partita = { gid: id, inizio: R.crono?.t1 || R.iniziata };
   const conv = [...(G.convocati || [])].map((c) => ({ ...c, p: persona(c.id) })).filter((c) => c.p)
     .sort((a, b) => (a.n == null) - (b.n == null) || (a.n || 0) - (b.n || 0) || a.p.cognome.localeCompare(b.p.cognome));
   const staff = S.D.persone.filter((p) => p.app === "STAFF");
@@ -1084,7 +1182,8 @@ function apriReferto(G, torna) {
   const opz = (sel, conStaff = false) => `<option value="">— scegli —</option>` + conv.map((c) => `<option value="${c.id}" ${sel === c.id ? "selected" : ""}>${c.n != null ? c.n + " · " : ""}${esc(c.p.cognome)} ${esc(c.p.nome)}</option>`).join("")
     + (conStaff && staff.length ? `<optgroup label="Staff">${staff.map((p) => `<option value="${p.id}" ${sel === p.id ? "selected" : ""}>${esc(p.cognome)} ${esc(p.nome)}</option>`).join("")}</optgroup>` : "");
   const fatti = () => R.eventi.filter((e) => e.tipo === "GOL" || e.tipo === "AUTOGOL").length;
-  const salvaPresto = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => inviaReferto(R, true), 800); }; })();
+  // ogni modifica: subito sul telefono (cifrata), poco dopo su Drive
+  const salvaPresto = (() => { let t; return () => { partita.salva(R); clearTimeout(t); t = setTimeout(() => inviaReferto(R, true), 800); }; })();
 
   /* Cronometro (facoltativo): 1° tempo da 0 alla metà della durata (il recupero del 1° tempo non si conta:
      gli eventi restano sul 45'), poi intervallo, 2° tempo dalla metà in avanti fino a Fine partita.
@@ -1163,7 +1262,9 @@ function apriReferto(G, torna) {
     if ($("cCrono")) $("cCrono").onchange = (e) => { usaCrono = e.target.checked; };
     if ($("bInizio")) $("bInizio").onclick = () => {
       S.partita = { gid: id, inizio: Date.now() };
-      if (usaCrono) { R.crono = { fase: 1, t1: Date.now() }; salvaPresto(); }
+      R.iniziata = S.partita.inizio;                 // ora reale di inizio
+      if (usaCrono) R.crono = { fase: 1, t1: S.partita.inizio };
+      salvaPresto();
       toast(usaCrono ? "Gara iniziata: cronometro partito." : "Gara iniziata: chiusura automatica sospesa fino a Fine gara."); disegna();
     };
     if ($("bFine1")) $("bFine1").onclick = () => { R.crono.fase = "int"; R.crono.f1 = Date.now(); salvaPresto(); disegna(); };
@@ -1223,6 +1324,7 @@ function apriReferto(G, torna) {
     const tot = R.durata_base + (R.recupero || 0);
     if (!R.chiuso && !confirm(`Fine gara: ${fatti()} - ${R.gol_subiti}, durata ${tot}'. Inviare il referto al PC?`)) return;
     R.chiuso = true;
+    partita.salva(R);                                 // chiuso ma non ancora su Drive: resta al sicuro
     const ok = await inviaReferto(R);
     if (S.partita?.gid === id) S.partita = null;     // torna la chiusura automatica
     toast(ok ? "Referto inviato: il PC lo applicherà all'apertura dell'app." : "Referto chiuso: parte da solo appena possibile.", !ok);

@@ -466,3 +466,8 @@ a.maps small{color:var(--accent,#0b63c5);font-weight:700}
 .impriga .impico svg.i{width:24px;height:24px}
 .impriga .chi{display:flex;flex-direction:column;flex:1;min-width:0}
 .impriga .chi small{color:var(--muted);font-size:13px}
+
+/* Partita in corso da riprendere (EFM Lite 2.3) */
+.accesso .card.riprendi,.card.riprendi{color:#1d2a20;display:flex;flex-direction:column;gap:8px;text-align:left;width:min(360px,100%);border:2px solid var(--giallo-b);background:var(--giallo-soft);margin:6px 0 14px}
+.card.riprendi b{color:#1d2a20;display:flex;align-items:center;gap:8px;font-size:17px}
+.card.riprendi span{font-size:14px;color:#3b4a3f}
