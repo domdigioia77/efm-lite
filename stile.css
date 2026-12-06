@@ -448,3 +448,21 @@ a.maps{display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;b
 a.maps svg.i{width:20px;height:20px;color:#d23c3c;flex:none}
 a.maps span{flex:1;min-width:0}
 a.maps small{color:var(--accent,#0b63c5);font-weight:700}
+
+/* Accesso con l'impronta (EFM Lite 2.2) */
+.impentra{margin-top:18px;width:min(320px,100%)}
+.impfoglio{position:fixed;inset:0;z-index:50;background:rgba(10,20,14,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.impbox{background:var(--surface);color:var(--text);border-radius:20px;padding:22px 20px 18px;width:min(460px,100%);box-shadow:0 18px 50px rgba(0,0,0,.3);text-align:center}
+.impbox h2{font:700 24px "Barlow Condensed",Barlow,sans-serif;margin:6px 0 8px}
+.impbox p{margin:0 0 10px;font-size:15px;line-height:1.4}
+.impbox .campo{text-align:left;margin-top:8px}
+.impbox .err{margin:6px 0 0}
+.impico{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.impico svg.i{width:32px;height:32px}
+.impbtn{display:flex;gap:10px;margin-top:14px}
+.impbtn .btn{flex:1}
+.impriga{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:14px}
+.impriga .impico{width:42px;height:42px;flex:none}
+.impriga .impico svg.i{width:24px;height:24px}
+.impriga .chi{display:flex;flex-direction:column;flex:1;min-width:0}
+.impriga .chi small{color:var(--muted);font-size:13px}
