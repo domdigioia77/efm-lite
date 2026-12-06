@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.3";
+const VERSIONE = "2.4";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -23,6 +23,8 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ICO = {"home":"<path d=\"M3 11 12 3l9 8\"/><path d=\"M5 10v10h14V10\"/>","palla":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m12 7.5 4 3-1.5 4.5h-5L8 10.5Z\"/>","coppa":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0Z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","amichevole":"<path d=\"m3 11 4-4 3 2 2-1 3 1 6 5-3 3\"/><path d=\"m7 7-4 4 3 3M10 14l2 2M12 12l3 3M14 10l3 3\"/>","calendario":"<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/>","torta":"<path d=\"M4 20h16v-7H4Z\"/><path d=\"M4 15.5c2 1.5 4 1.5 5.3 0s4-1.5 5.4 0 4 1.5 5.3 0M8 13v-3M12 13v-3M16 13v-3M8 7.5v-.01M12 7.5v-.01M16 7.5v-.01\"/>","salva":"<path d=\"M5 4h11l3 3v13H5Z\"/><path d=\"M8 4v5h7V4M8 20v-6h8v6\"/>","indietro":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","sblocca":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 7.5-2\"/>","nuvola":"<path d=\"M7 18a5 5 0 0 1-.8-9.9A6 6 0 0 1 17.7 9 4.5 4.5 0 0 1 17 18Z\"/>","nuvolaGiu":"<path d=\"M7 17a5 5 0 0 1-.8-9.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17.5 17\"/><path d=\"M12 11v9M8.5 16.5 12 20l3.5-3.5\"/>","orologio":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","avviso":"<path d=\"M12 3 2 20h20Z\"/><path d=\"M12 9v5M12 17v.01\"/>","fatto":"<path d=\"m5 12.5 4.5 4.5L19 7.5\"/>","chiudi":"<path d=\"M6 6l12 12M18 6 6 18\"/>","piu":"<path d=\"M12 5v14M5 12h14\"/>","casa":"<path d=\"M3 11 12 3l9 8\"/><path d=\"M5 10v10h5v-6h4v6h5V10\"/>","trasferta":"<path d=\"M3 16V9l3-4h9l3 4h3v7\"/><circle cx=\"7\" cy=\"17\" r=\"2\"/><circle cx=\"17\" cy=\"17\" r=\"2\"/><path d=\"M9 17h6M3 11h18\"/>","report":"<path d=\"M6 3h9l4 4v14H6Z\"/><path d=\"M14 3v5h5M9 12h7M9 15.5h7M9 19h4\"/>","staff":"<circle cx=\"12\" cy=\"7\" r=\"3.5\"/><path d=\"M5 21v-2a7 7 0 0 1 14 0v2\"/><path d=\"m10.5 13 1.5 3 1.5-3\"/>","inf":"<path d=\"M12 4v16M4 12h16\"/>","sq":"<path d=\"M6 6l12 12M18 6 6 18\"/>","ass":"<path d=\"M5 12h14\"/>","lucchetto":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","aggiorna":"<path d=\"M20 12a8 8 0 1 1-2.3-5.6\"/><path d=\"M20 4v5h-5\"/>","cerca":"<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/>","immagine":"<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.8\"/><path d=\"m20.5 16-5-5-9 8.5\"/>","condividi":"<circle cx=\"18\" cy=\"5.5\" r=\"2.5\"/><circle cx=\"6\" cy=\"12\" r=\"2.5\"/><circle cx=\"18\" cy=\"18.5\" r=\"2.5\"/><path d=\"m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1\"/>","scarica":"<path d=\"M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14\"/>","canc":"<path d=\"M9 5h11v14H9l-6-7Z\"/><path d=\"m12 9 5 6M17 9l-5 6\"/>","presenze":"<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 4V2.8h6V4M8.5 12.5l2.3 2.3 4.7-4.8\"/>","elimina":"<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>","maglia":"<path d=\"M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0Z\"/>","bersaglio":"<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","fischietto":"<path d=\"M3 11a5 5 0 0 0 9.5 2.2L21 11V7H8a5 5 0 0 0-5 4Z\"/><circle cx=\"8\" cy=\"12\" r=\"1.5\"/><path d=\"M14 7V4\"/>","cambio":"<path d=\"M7 4v13M3.5 13.5 7 17l3.5-3.5M17 20V7M13.5 10.5 17 7l3.5 3.5\"/>","gialla":"<rect x=\"7\" y=\"3.5\" width=\"10\" height=\"17\" rx=\"1.5\" fill=\"#F2C230\" stroke=\"#B8901A\"/>","rossa":"<rect x=\"7\" y=\"3.5\" width=\"10\" height=\"17\" rx=\"1.5\" fill=\"#D23C3C\" stroke=\"#9E2424\"/>","grafico":"<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>","prec":"<path d=\"M15 6l-6 6 6 6\"/>","succ":"<path d=\"M9 6l6 6-6 6\"/>","alfa":"<path d=\"M4 17 7.5 7l3.5 10M5.2 13.5h4.6M14 7h6l-6 10h6\"/>","distinta":"<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2\"/><path d=\"M9 4V2.8h6V4M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5\"/>","persone":"<circle cx=\"9\" cy=\"8\" r=\"3.3\"/><path d=\"M3 20v-1.5a6 6 0 0 1 12 0V20\"/><path d=\"M16 4.6a3.3 3.3 0 0 1 0 6.6M21 20v-1.5a6 6 0 0 0-3.5-5.5\"/>"};
 Object.assign(ICO, {
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  ingranaggio: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>',
   impronta: '<path d="M12 11v4.5a6 6 0 0 1-1.2 3.6"/><path d="M8.6 7.6A4 4 0 0 1 16 10v2.5"/><path d="M8 11.5v2a10 10 0 0 1-1.3 5"/><path d="M5.3 8.6A7 7 0 0 1 18.8 9.6M19 13v1a14 14 0 0 1-.8 4.5M5 12v1.5"/><path d="M15.6 15.6a9 9 0 0 1-1.1 4.4"/>',
   matita: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   annulla: '<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/>',
@@ -501,7 +503,7 @@ function foglioImpronta({ pin = null, primo = false, fatto = () => {} } = {}) {
     <span class="impico">${ico("impronta")}</span>
     <h2 id="impTit">${primo ? "Entrare con l'impronta?" : "Attiva l'impronta"}</h2>
     <p>Le prossime volte, dopo l'accesso Google, basterà l'impronta (o il riconoscimento del volto) al posto del PIN.</p>
-    <p class="nota">L'impronta resta nel telefono: EFM Lite non la vede. Sul telefono resta solo il PIN cifrato, che si apre unicamente con il tuo dito. Il PIN continua a funzionare; si disattiva quando vuoi dalla schermata iniziale.</p>
+    <p class="nota">L'impronta resta nel telefono: EFM Lite non la vede. Sul telefono resta solo il PIN cifrato, che si apre unicamente con il tuo dito. Il PIN continua a funzionare; si disattiva quando vuoi dalle Impostazioni (l'ingranaggio in alto).</p>
     ${pin ? "" : `<label class="campo"><span>PIN dell'app del PC</span><input id="impPin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>`}
     <div class="err" id="impErr" hidden></div>
     <div class="impbtn"><button class="btn" id="impNo">${primo ? "Non ora" : "Annulla"}</button><button class="btn pri" id="impSi">${ico("impronta")} Attiva</button></div>
@@ -579,6 +581,32 @@ function testata(titolo, sotto, sinistra = "", destra = "") {
 /* ============================================================
    HOME: compleanni e gare
    ============================================================ */
+/** Impostazioni del telefono (ingranaggio in alto): qui le opzioni, lontano dai tocchi accidentali della Home. */
+function apriImpostazioni() {
+  S.vista = "imp";
+  const D = S.D;
+  app().innerHTML = testata("Impostazioni", "EFM Lite su questo telefono", `<button class="ib" id="bInd" aria-label="Indietro">${ico("indietro")}</button>`) + `
+    <section class="pag">
+      <h2 class="sez">${ico("sblocca")} Accesso</h2>
+      <div class="card impriga"><span class="impico">${ico("impronta")}</span><span class="chi"><b>Accesso con l'impronta</b><small id="impStato">${impronta.attiva() ? "attivo: al posto del PIN basta il dito" : "non attivo: si entra con il PIN"}</small></span>
+        <label class="interr"><input type="checkbox" id="cImpronta" ${impronta.attiva() ? "checked" : ""} aria-label="Accesso con l'impronta"><span class="sw"></span></label></div>
+      <p class="nota-imp">L'impronta resta nel telefono: EFM Lite non la vede. Sul telefono resta solo il PIN cifrato, che si apre unicamente con il tuo dito. Il PIN funziona sempre.</p>
+      <h2 class="sez">${ico("info")} Informazioni</h2>
+      <div class="card info-imp"><div><span>Versione</span><b>EFM Lite ${VERSIONE}</b></div><div><span>Telefono</span><b>${esc(S.modello)}</b></div>
+        <div><span>Dati dal PC</span><b>${esc(D.pc)} · ${esc(dataIt(D.creato))} ${esc(String(D.creato || "").slice(11, 16))}</b></div></div>
+    </section>`;
+  $("bInd").onclick = vaiHome;
+  $("cImpronta").onchange = async (e) => {
+    if (!e.target.checked) {
+      impronta.disattiva(); toast("Impronta disattivata: si entra con il PIN. Sul telefono non resta più il PIN cifrato.");
+      return apriImpostazioni();
+    }
+    e.target.checked = false;
+    if (!(await impronta.possibile())) return toast("Su questo telefono (o browser) l'impronta non è disponibile.", true);
+    foglioImpronta({ fatto: () => { if (S.vista === "imp") apriImpostazioni(); } });
+  };
+}
+
 function vaiHome() {
   S.vista = "home";
   document.onkeydown = null;
@@ -607,7 +635,7 @@ function vaiHome() {
     </button>`;
   };
   app().innerHTML = testata(D.stagione.squadra, "Stagione " + D.stagione.nome, "",
-    `${D.stat ? `<button class="ib" id="bStat" aria-label="Statistiche">${ico("grafico")}</button>` : ""}<button class="ib" id="bEsci" aria-label="Chiudi e blocca">${ico("lucchetto")}</button>`) + `
+    `${D.stat ? `<button class="ib" id="bStat" aria-label="Statistiche">${ico("grafico")}</button>` : ""}<button class="ib" id="bImp" aria-label="Impostazioni">${ico("ingranaggio")}</button><button class="ib" id="bEsci" aria-label="Chiudi e blocca">${ico("lucchetto")}</button>`) + `
     <section class="pag">
       ${cmp.length ? `<h2 class="sez">${ico("torta")} Compleanni <span class="n">prossimi 7 giorni</span></h2><div class="card">${cmp.map(rigaCmp).join("")}</div>` : ""}
       <h2 class="sez">${ico("calendario")} Gare in programma <span class="sp"></span><span class="n">${future.length}</span></h2>
@@ -616,21 +644,11 @@ function vaiHome() {
         <div class="card">${presInv.map((x) => `<button class="pinv" data-pd="${esc(x.data)}"><span class="bd giallo">${x.presenti.length}</span>
           <span class="chi"><b>${esc(giornoData(x.data))}</b><small>${x.presenti.length} presenti · tocca per correggere</small></span>${ico("orologio")}</button>`).join("")}</div>` : ""}
       ${D.stagione.archiviata ? `<p class="avviso">${ico("avviso")}<span>La stagione è archiviata sul PC: le modifiche non verranno applicate.</span></p>` : ""}
-      <div class="card impriga"><span class="impico">${ico("impronta")}</span><span class="chi"><b>Accesso con l'impronta</b><small id="impStato">${impronta.attiva() ? "attivo: al posto del PIN basta il dito" : "non attivo: si entra con il PIN"}</small></span>
-        <label class="interr"><input type="checkbox" id="cImpronta" ${impronta.attiva() ? "checked" : ""} aria-label="Accesso con l'impronta"><span class="sw"></span></label></div>
       <p class="piede">Dati dal PC ${esc(D.pc)} del ${esc(dataIt(D.creato))} ${esc(String(D.creato || "").slice(11, 16))}<br>${esc(S.modello)} · EFM Lite ${VERSIONE}</p>
     </section>
     <nav class="barra"><button class="btn verde" id="bPres">${ico("presenze")} Presenze</button><button class="btn pri" id="bNuova">${ico("piu")} Nuova gara</button></nav>`;
   $("bEsci").onclick = () => { azzera(); schermataAccesso(); };
-  $("cImpronta").onchange = async (e) => {
-    if (!e.target.checked) {
-      impronta.disattiva(); toast("Impronta disattivata: si entra con il PIN. Sul telefono non resta più il PIN cifrato.");
-      return vaiHome();
-    }
-    e.target.checked = false;
-    if (!(await impronta.possibile())) return toast("Su questo telefono (o browser) l'impronta non è disponibile.", true);
-    foglioImpronta({ fatto: () => { if (S.vista === "home") vaiHome(); } });
-  };
+  $("bImp").onclick = apriImpostazioni;
   if ($("bStat")) $("bStat").onclick = () => { statComp = ""; statApp = new Set(["ROSA"]); apriStat("gare"); };
   $("bNuova").onclick = () => apriGara(null);
   $("bPres").onclick = () => apriCalendario();
@@ -1233,7 +1251,7 @@ function apriReferto(G, torna) {
            <button class="btn verde lg" id="bInizio">${ico("fischietto")} Inizio gara</button><p class="nota">Sospende la chiusura automatica dell'app fino a <b>Fine gara</b>, così con il telefono in tasca non chiede di nuovo accesso e PIN.</p>`}
       ${R.crono && !R.chiuso ? `<div class="card crono f${R.crono.fase}">
           <div class="cr-t"><span class="muted">${faseTesto()}</span><b id="crT">${mmss(cronoSec())}</b>${R.crono.fase === 1 && cronoSec() >= meta() * 60 ? `<span class="small muted">recupero (gli eventi restano al ${meta()}')</span>` : ""}</div>
-          ${R.crono.fase === 1 ? `<button class="btn lg" id="bFine1">${ico("fischietto")} Fine primo tempo</button>`
+          ${R.crono.fase === 1 ? `<button class="btn lg arancio" id="bFine1">${ico("fischietto")} Fine primo tempo</button>`
             : R.crono.fase === "int" ? `<button class="btn verde lg" id="bInizio2">${ico("fischietto")} Inizio secondo tempo</button>`
             : R.crono.fase === 2 ? `<button class="btn pri lg" id="bFineP">${ico("fischietto")} Fine partita</button>` : ""}
         </div>` : ""}
