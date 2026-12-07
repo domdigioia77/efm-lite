@@ -1,8 +1,8 @@
 /* EFM Lite: l'app si apre anche senza linea (per riprendere una partita al campo).
    Prima si prova la rete (così gli aggiornamenti arrivano subito); se non risponde in pochi secondi,
    si usa la copia salvata. Solo i file dell'app: i dati (Google Drive) non passano mai di qui. */
-const CACHE = "efm-lite-app-v1";
-const FILE = ["./", "index.html", "app.js", "stile.css", "manifest.webmanifest", "lib/libsodium-sumo.js", "lib/libsodium-wrappers.js",
+const CACHE = "efm-lite-app-v2";
+const FILE = ["./", "index.html", "app.js", "stile.css", "manifest.webmanifest", "lib/libsodium-sumo.js", "lib/libsodium-wrappers.js", "lib/qrcode.js",
   "icone/icona-192.png", "icone/icona-512.png", "icone/icona-maskable-512.png",
   "fonts/barlow-condensed-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2", "fonts/barlow-latin-400-normal.woff2",
   "fonts/barlow-latin-500-italic.woff2", "fonts/barlow-latin-500-normal.woff2", "fonts/barlow-latin-600-normal.woff2", "fonts/barlow-latin-700-normal.woff2"];

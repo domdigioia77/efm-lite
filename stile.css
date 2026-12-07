@@ -210,7 +210,11 @@ h2.sez .n{font:600 14px Barlow;color:var(--muted);text-transform:none;letter-spa
 .interr input:checked + .sw{background:var(--accent)}
 .interr input:checked + .sw::after{left:21px}
 .interr input:focus-visible + .sw{outline:3px solid var(--giallo);outline-offset:2px}
-.gc.fut{background:transparent;color:var(--line);cursor:not-allowed}
+.gc.fut{background:transparent;color:var(--muted);border:1.5px dashed var(--line)}
+.gc.fis{background:var(--accent-soft);border:1.5px solid var(--accent);color:var(--text)}
+.gc.fis.inv{background:var(--giallo-soft);border-color:var(--giallo-b)}
+.gc small.ora{font-size:11px;font-weight:700;color:var(--accent)}
+.leg .l.fis{background:var(--accent-soft);border-color:var(--accent)}
 .gc.fut.gara::after{opacity:.4}
 .gc.da{outline:3px dashed var(--accent);outline-offset:-3px}
 .leg .l.fut{background:transparent;border:1.5px dashed var(--line)}
@@ -480,3 +484,10 @@ a.maps small{color:var(--accent,#0b63c5);font-weight:700}
 .info-imp b{text-align:right}
 /* Fine primo tempo: arancio, si vede subito (diverso dal giallo di Fine partita) */
 .btn.arancio{background:#F08A24;border-color:#C96A0E;color:#1F1405;font-weight:700}
+
+/* condividi il link della mappa, scelta della settimana del programma */
+.mapsriga{display:flex;align-items:stretch;gap:8px;margin-top:8px}
+.mapsriga a.maps{flex:1;min-width:0;margin-top:0}
+.mapsriga .ib{width:48px;height:auto;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--accent);flex:none}
+.settnav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:12px}
+.settnav b{font:700 19px "Barlow Condensed",Barlow,sans-serif;text-align:center}

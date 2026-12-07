@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.4";
+const VERSIONE = "2.5";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -607,6 +607,7 @@ function apriImpostazioni() {
   };
 }
 
+let homeComp = "";   // filtro delle gare in programma (Tutte / Campionato / Coppa / Amichevole), solo per questa apertura
 function vaiHome() {
   S.vista = "home";
   document.onkeydown = null;
@@ -622,7 +623,10 @@ function vaiHome() {
       <span class="quando">${quando}</span></div>`;
   };
   const L = gare();
-  const future = L.filter((g) => g.data >= oggi);
+  const futureTutte = L.filter((g) => g.data >= oggi);
+  const future = futureTutte.filter((g) => !homeComp || g.competizione === homeComp);
+  const filtri = `<div class="chips" role="group" aria-label="Tipo di gara">${[["", "Tutte"], ...Object.entries(COMP).map(([k, [, l]]) => [k, l])].map(([k, l]) =>
+    `<button class="chip ${homeComp === k ? "on" : ""}" data-hc="${k}" aria-pressed="${homeComp === k}">${l}</button>`).join("")}</div>`;
   const presInv = presenzeInAttesa();
   const card = (g) => {
     const d = dataDa(g.data), n = (g.convocati || []).length, tra = giorniA(g.data);
@@ -639,7 +643,8 @@ function vaiHome() {
     <section class="pag">
       ${cmp.length ? `<h2 class="sez">${ico("torta")} Compleanni <span class="n">prossimi 7 giorni</span></h2><div class="card">${cmp.map(rigaCmp).join("")}</div>` : ""}
       <h2 class="sez">${ico("calendario")} Gare in programma <span class="sp"></span><span class="n">${future.length}</span></h2>
-      ${future.length ? future.map(card).join("") : `<div class="vuoto">Nessuna gara in programma.<br>Creane una con <b>Nuova gara</b>.</div>`}
+      ${futureTutte.length ? filtri : ""}
+      ${future.length ? future.map(card).join("") : futureTutte.length ? `<div class="vuoto">Nessuna gara di questo tipo in programma.</div>` : `<div class="vuoto">Nessuna gara in programma.<br>Creane una con <b>Nuova gara</b>.</div>`}
       ${presInv.length ? `<h2 class="sez">${ico("presenze")} Presenze inviate <span class="sp"></span><span class="n">in attesa del PC</span></h2>
         <div class="card">${presInv.map((x) => `<button class="pinv" data-pd="${esc(x.data)}"><span class="bd giallo">${x.presenti.length}</span>
           <span class="chi"><b>${esc(giornoData(x.data))}</b><small>${x.presenti.length} presenti · tocca per correggere</small></span>${ico("orologio")}</button>`).join("")}</div>` : ""}
@@ -652,6 +657,7 @@ function vaiHome() {
   if ($("bStat")) $("bStat").onclick = () => { statComp = ""; statApp = new Set(["ROSA"]); apriStat("gare"); };
   $("bNuova").onclick = () => apriGara(null);
   $("bPres").onclick = () => apriCalendario();
+  app().querySelectorAll("[data-hc]").forEach((b) => (b.onclick = () => { homeComp = b.dataset.hc; vaiHome(); }));
   app().querySelectorAll("[data-pd]").forEach((b) => (b.onclick = () => apriPresenze(b.dataset.pd)));
   app().querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.g, g = L.find((x) => (x.file || "id" + x.id) === k);
@@ -752,13 +758,15 @@ function apriGara(g, vistaIniziale = null) {
           <div><b>${esc(giornoData(E.data || oggi))}</b>${E.ora_inizio ? ` · ore ${esc(E.ora_inizio)}` : ""}</div>
           <div class="muted">${E.casa_trasferta === "T" ? "In trasferta" : "In casa"} · ${esc(COMP[E.competizione]?.[1] || "")}</div>
           ${E.avversario ? `<div class="avvriga">${logoSq(E.avversario)}<b>${esc(E.avversario)}</b></div>` : ""}
-          ${E.campo ? `<a class="maps" href="${esc(linkMaps(E.campo))}" target="_blank" rel="noopener">${ico("posizione")}<span>${esc(E.campo)}</span><small>Maps</small></a>` : ""}</div>
+          ${E.campo ? `<div class="mapsriga"><a class="maps" href="${esc(linkMaps(E.campo))}" target="_blank" rel="noopener">${ico("posizione")}<span>${esc(E.campo)}</span><small>Maps</small></a>
+            <button class="ib" id="bMapsCond" aria-label="Condividi il link della mappa">${ico("condividi")}</button></div>` : ""}</div>
         <div class="tiles">
           ${tile("dati", "calendario", "Dati gara", E.data ? `${dataIt(E.data)}${E.ora_presentazione ? " · pres. " + esc(E.ora_presentazione) : ""}` : "da compilare")}
           ${tile("conv", "persone", "Convocati", n ? `${n} convocati` : "nessuno")}
           ${tile("form", "maglia", "Formazione", n ? `${titolari()} titolari (1-11)${cap ? " · C: " + esc(nomeBreve(persona(cap.id))) : ""}` : "prima i convocati", n ? "" : "Scegli prima i convocati.")}
           ${tile("comp", "bersaglio", "Compiti", n ? (nCompiti() ? `${nCompiti()} posti assegnati` : "da assegnare") : "prima i convocati", n ? "" : "Scegli prima i convocati.")}
           ${LD ? tile("lista", "distinta", "Lista gara", !titolari() ? "prima la formazione" : E.lista ? "pronta" + (E.lista.distinta ? " · n° " + esc(E.lista.distinta) : "") : "proposta dal PC, da controllare", titolari() ? "" : "Assegna prima i numeri di maglia in Formazione.") : ""}
+          ${tile("loc", "immagine", "Locandina", E.data ? "immagine della gara da condividere" : "prima la data", E.data ? "" : "Indica prima la data della gara.")}
           ${tile("ref", "fischietto", "Referto", refStato, !E.id ? "La gara nuova deve prima arrivare al PC: il referto si fa sulle gare già presenti sul PC." : E.data !== oggi ? "Il referto si compila dal telefono solo il giorno della gara." : "")}
         </div>`;
     } else if (vista === "dati") {
@@ -832,8 +840,10 @@ function apriGara(g, vistaIniziale = null) {
     if ($("cGFR")) $("cGFR").onchange = (e) => { leggiForm(); garaFR = e.target.checked; disegna(); };
     $("bSalva").onclick = salva;
     $("bReport").onclick = () => { leggiForm(); E.convocati = [...conv.values()]; if (!E.data) { toast("Indica prima la data della gara.", true); vista = "dati"; disegna(); return; } report(E, salvata, () => { disegna(); }); };
+    if ($("bMapsCond")) $("bMapsCond").onclick = () => condividiMappa(E);
     if (vista === "hub") app().querySelectorAll(".tile").forEach((b) => (b.onclick = () => {
       if (b.dataset.dis) return toast(b.dataset.dis, true);
+      if (b.dataset.v === "loc") { leggiForm(); return apriLocandina(E, () => disegna()); }
       if (b.dataset.v === "ref") {
         if (!salvata) return toast("Salva prima la gara: il referto usa convocati e formazione salvati.", true);
         return apriReferto(E, () => apriGara(S.D && gare().find((x) => x.id === E.id) || g, "hub"));
@@ -1471,27 +1481,38 @@ const fileP = (data) => TEL_PREF + "p" + data + ".efm";
 function presenzeInAttesa() {
   return Object.values(S.pend).filter((x) => x.p.tipo === "presenze").map((x) => x.p).sort((a, b) => a.data.localeCompare(b.data));
 }
-const giorniPC = () => new Map((S.D.allenamenti || []).map((a) => [a.data, a.n]));
+const giorniPC = () => new Map((S.D.allenamenti || []).filter((a) => a.n > 0).map((a) => [a.data, a.n]));   // giorni con presenze sul PC
+const fileA = (data) => TEL_PREF + "a" + data + ".efm";
+/** Allenamenti fissati (data → { ora, attesa }): quelli del PC, con sopra le modifiche del telefono non ancora prese dal PC. */
+function allenFissati() {
+  const M = new Map((S.D.allenamenti || []).map((a) => [a.data, { ora: a.ora || "", attesa: false, pc: true, n: a.n }]));
+  for (const { p } of Object.values(S.pend)) {
+    if (p.tipo !== "allenamento") continue;
+    if (p.togli) { if (!M.get(p.data)?.n) M.delete(p.data); }
+    else M.set(p.data, { ...(M.get(p.data) || { n: 0, pc: false }), ora: p.ora || "", attesa: true });
+  }
+  return M;
+}
 
 let meseCal = null;
 /** sposta = { da, sel }: si sta cambiando il giorno di presenze già segnate */
 function apriCalendario(sposta = null) {
   S.vista = "calendario";
   if (!meseCal) { const d = new Date(); meseCal = [d.getFullYear(), d.getMonth()]; }
-  const pc = giorniPC(), inv = new Map(presenzeInAttesa().map((p) => [p.data, p.presenti.length]));
+  const pc = giorniPC(), inv = new Map(presenzeInAttesa().map((p) => [p.data, p.presenti.length])), fis = allenFissati();
   const gareG = new Set(gare().map((g) => g.data)), oggi = isoOggi();
   const [y, m] = meseCal;
-  const ora = new Date(), ultimoMese = y > ora.getFullYear() || (y === ora.getFullYear() && m >= ora.getMonth());
+  const ora = new Date(), ultimoMese = sposta && (y > ora.getFullYear() || (y === ora.getFullYear() && m >= ora.getMonth()));
   const primo = new Date(y, m, 1), giorni = new Date(y, m + 1, 0).getDate();
   const vuoti = (primo.getDay() + 6) % 7;           // settimana da lunedì
   let celle = "";
   for (let i = 0; i < vuoti; i++) celle += `<span></span>`;
   for (let d = 1; d <= giorni; d++) {
     const iso = `${y}-${pad(m + 1)}-${pad(d)}`;
-    const fut = iso > oggi, no = pc.has(iso) || fut;
-    const cl = [iso === oggi ? "oggi" : "", pc.has(iso) ? "pc" : "", fut ? "fut" : "", inv.has(iso) ? "inv" : "", gareG.has(iso) ? "gara" : "", sposta?.da === iso ? "da" : ""].join(" ");
-    const sotto = pc.has(iso) ? `<small>${pc.get(iso)}</small>` : inv.has(iso) ? `<small>${inv.get(iso)}</small>` : "";
-    celle += `<button class="gc ${cl}" data-d="${iso}" ${no ? 'aria-disabled="true"' : ""} aria-label="${esc(giornoData(iso))}${pc.has(iso) ? ", presenze già sul PC" : ""}"><b>${d}</b>${sotto}</button>`;
+    const fut = iso > oggi, f = fis.get(iso), no = pc.has(iso) || (fut && sposta);
+    const cl = [iso === oggi ? "oggi" : "", pc.has(iso) ? "pc" : "", fut ? "fut" : "", f && !pc.has(iso) ? "fis" : "", inv.has(iso) || f?.attesa ? "inv" : "", gareG.has(iso) ? "gara" : "", sposta?.da === iso ? "da" : ""].join(" ");
+    const sotto = pc.has(iso) ? `<small>${pc.get(iso)}</small>` : inv.has(iso) ? `<small>${inv.get(iso)}</small>` : f ? `<small class="ora">${esc(f.ora || "fiss.")}</small>` : "";
+    celle += `<button class="gc ${cl}" data-d="${iso}" ${no ? 'aria-disabled="true"' : ""} aria-label="${esc(giornoData(iso))}${pc.has(iso) ? ", presenze già sul PC" : f ? ", allenamento fissato" + (f.ora ? " alle " + f.ora : "") : ""}"><b>${d}</b>${sotto}</button>`;
   }
   const nomeMese = primo.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
   app().innerHTML = testata("Presenze", sposta ? `Sposta dal ${dataIt(sposta.da)}: scegli il giorno giusto` : "Scegli il giorno dell'allenamento", `<button class="ib" id="bInd" aria-label="Indietro">${ico("indietro")}</button>`) + `
@@ -1502,13 +1523,16 @@ function apriCalendario(sposta = null) {
       </div>
       <div class="leg">
         <span><i class="l pc"></i>presenze già sul PC (non selezionabile)</span>
-        <span><i class="l fut"></i>giorni futuri (non selezionabili)</span>
+        <span><i class="l fis"></i>allenamento fissato (con l'ora)</span>
+        <span><i class="l fut"></i>giorni futuri: tocca per fissare l'allenamento</span>
         <span><i class="l inv"></i>inviate dal telefono, in attesa del PC</span>
         <span><i class="l gara"></i>giorno di gara</span>
       </div>
       <button class="btn verde lg" id="bOggi" ${pc.has(oggi) ? "disabled" : ""}>${ico("presenze")} Presenze di oggi</button>
       ${pc.has(oggi) ? `<p class="nota">Le presenze di oggi sono già sul PC: eventuali correzioni si fanno dal PC.</p>` : ""}
-      ${sposta ? "" : `<button class="btn lg" id="bFoglio" style="margin-top:10px">${ico("report")} Stampa foglio presenze</button>
+      ${sposta ? "" : `<button class="btn lg" id="bProg" style="margin-top:10px">${ico("calendario")} Programma della settimana</button>
+      <p class="nota">Immagine con gli allenamenti fissati e la gara della settimana, da condividere su WhatsApp.</p>
+      <button class="btn lg" id="bFoglio" style="margin-top:10px">${ico("report")} Stampa foglio presenze</button>
       <p class="nota">Il foglio da compilare a mano, come quello del PC: si stampa con una stampante Wi-Fi o si salva in PDF.</p>`}
     </section>`;
   const scegli = (iso) => {
@@ -1523,11 +1547,15 @@ function apriCalendario(sposta = null) {
   $("mSucc").onclick = () => { if (ultimoMese) return; meseCal = m === 11 ? [y + 1, 0] : [y, m + 1]; apriCalendario(); };
   $("bOggi").onclick = () => scegli(oggi);
   if ($("bFoglio")) $("bFoglio").onclick = stampaFoglioPresenze;
+  if ($("bProg")) $("bProg").onclick = () => apriProgramma(lunediDi(isoOggi()));
   app().querySelector(".calg").onclick = (e) => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
     if (pc.has(b.dataset.d)) return toast(`Il ${dataIt(b.dataset.d)} ha già le presenze sul PC (${pc.get(b.dataset.d)} presenti): correggile dal PC.`, true);
-    if (b.dataset.d > oggi) return toast("Le presenze si segnano solo per oggi o per i giorni passati.", true);
+    if (b.dataset.d > oggi) {
+      if (sposta) return toast("Le presenze si segnano solo per oggi o per i giorni passati.", true);
+      return foglioAllenamento(b.dataset.d, fis.get(b.dataset.d), () => apriCalendario());
+    }
     scegli(b.dataset.d);
   };
 }
@@ -1825,6 +1853,306 @@ async function disegnaReport(E) {
   centro("L'allenatore", xf, wf, y + 4 * PX + 10 * PT);
 
   return new Promise((ok, ko) => cv.toBlob((b) => (b ? ok(b) : ko(new Error("immagine vuota"))), "image/png"));
+}
+
+/* ============================================================
+   ALLENAMENTI FISSATI dal telefono (data e ora, senza presenze)
+   Il PC li prende all'apertura dell'app, come le presenze.
+   ============================================================ */
+function foglioAllenamento(iso, attuale, fatto) {
+  document.getElementById("allFoglio")?.remove();
+  const ultime = (S.D.allenamenti || []).filter((a) => a.ora).map((a) => a.ora);
+  const proposta = attuale?.ora || ultime[ultime.length - 1] || "";
+  const f = document.createElement("div");
+  f.id = "allFoglio"; f.className = "impfoglio";
+  f.innerHTML = `<div class="impbox" role="dialog" aria-modal="true" aria-labelledby="allTit">
+    <span class="impico">${ico("calendario")}</span>
+    <h2 id="allTit">${attuale ? "Allenamento fissato" : "Fissa l'allenamento"}</h2>
+    <p><b>${esc(giornoData(iso))}</b></p>
+    <label class="campo" style="text-align:left"><span>Ora di inizio</span><input type="time" id="allOra" value="${esc(proposta)}"></label>
+    ${attuale?.attesa ? `<p class="nota">In attesa del PC: lo prenderà all'apertura dell'app.</p>` : ""}
+    <p class="nota">Si vede nel programma della settimana. Le presenze si segnano dal giorno dell'allenamento.</p>
+    <div class="impbtn">${attuale ? `<button class="btn" id="allTogli">${ico("elimina")} Togli</button>` : `<button class="btn" id="allNo">Annulla</button>`}
+      <button class="btn pri" id="allSi">${ico("nuvola")} ${attuale ? "Salva" : "Fissa"}</button></div>
+    ${attuale ? `<button class="btn" id="allNo" style="margin-top:8px;width:100%">Chiudi</button>` : ""}
+  </div>`;
+  document.body.appendChild(f);
+  const chiudi = () => f.remove();
+  $("allNo").onclick = chiudi;
+  f.onclick = (e) => { if (e.target === f) chiudi(); };
+  const invia = async (togli) => {
+    const nome = fileA(iso), prima = S.pend[nome];
+    const ora = $("allOra").value;
+    f.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    try {
+      if (togli && !attuale.pc && prima) {
+        // fissato solo dal telefono e non ancora preso dal PC: basta togliere il file
+        const tolto = await eliminaDaDrive(prima.id);
+        delete S.pend[nome];
+        if (tolto === false) toast("Il PC lo aveva già preso: toglilo dal PC (Presenze).", true);
+        else toast(`Allenamento del ${dataIt(iso)} tolto.`);
+      } else {
+        const p = { v: 1, tipo: "allenamento", telefono: S.modello, dispositivo: S.disp, creato: new Date().toISOString(), stagione_id: S.D.stagione.id, data: iso, ora, togli: !!togli };
+        const r = await carica(nome, S.lite.parents[0], chiudiFile(JSON.stringify(p)), prima?.id);
+        S.pend[nome] = { id: r.id || prima?.id, p };
+        toast(togli ? `Allenamento del ${dataIt(iso)} tolto: il PC lo toglierà all'apertura dell'app.` : `Allenamento fissato: ${giornoData(iso)}${ora ? " alle " + ora : ""}.`);
+      }
+      chiudi(); fatto();
+    } catch (e) {
+      f.querySelectorAll("button").forEach((b) => (b.disabled = false));
+      if (e instanceof ErroreAccesso) { chiudi(); return riaccedi(); }
+      toast(e.message, true);
+    }
+  };
+  $("allSi").onclick = () => invia(false);
+  if ($("allTogli")) $("allTogli").onclick = () => { if (confirm(`Togliere l'allenamento di ${giornoData(iso)}?`)) invia(true); };
+}
+
+/* ============================================================
+   IMMAGINI DA CONDIVIDERE: locandina della gara, programma della settimana
+   Disegnate qui sul telefono (niente servizi esterni), stile dell'app.
+   ============================================================ */
+const MESI_LUNGHI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const isoDi = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const lunediDi = (iso) => { const d = dataDa(iso); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return isoDi(d); };
+const piuGiorni = (iso, n) => { const d = dataDa(iso); d.setDate(d.getDate() + n); return isoDi(d); };
+const FC = '"Barlow Condensed", Barlow, sans-serif', FB = 'Barlow, sans-serif';
+
+async function fontPronti() {
+  try { await Promise.all([`700 80px ${FC}`, `600 40px ${FC}`, `700 40px ${FB}`, `600 40px ${FB}`, `500 30px ${FB}`].map((f) => document.fonts.load(f))); } catch (e) { /* si usa il carattere di sistema */ }
+}
+
+/** Sfondo come la testata dell'app: verde campo, strisce verticali e linee del campo. */
+function campoSfondo(c, W, H) {
+  c.fillStyle = "#174A2C"; c.fillRect(0, 0, W, H);
+  c.fillStyle = "rgba(255,255,255,.05)";
+  for (let x = 0; x < W; x += 140) c.fillRect(x, 0, 70, H);
+  c.strokeStyle = "rgba(255,255,255,.13)"; c.lineWidth = 4;
+  const m = 40, w = W - 2 * m, h = H - 2 * m;
+  c.strokeRect(m, m, w, h);
+  c.beginPath(); c.moveTo(m, H / 2); c.lineTo(W - m, H / 2); c.stroke();
+  c.beginPath(); c.arc(W / 2, H / 2, Math.min(150, W / 7), 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.arc(W / 2, H / 2, 6, 0, Math.PI * 2); c.fillStyle = "rgba(255,255,255,.13)"; c.fill();
+  const aw = Math.min(600, w * 0.6), ah = Math.min(220, h * 0.16), pw = aw * 0.47, ph = ah * 0.4;
+  c.strokeRect((W - aw) / 2, m, aw, ah); c.strokeRect((W - pw) / 2, m, pw, ph);
+  c.strokeRect((W - aw) / 2, H - m - ah, aw, ah); c.strokeRect((W - pw) / 2, H - m - ph, pw, ph);
+}
+
+function rettangoloTondo(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+/** Testo che si rimpicciolisce fino a stare in "max". */
+function testoAdatto(c, t, x, y, max, size, peso, fam, allinea = "left") {
+  t = String(t ?? "");
+  do { c.font = `${peso} ${size}px ${fam}`; if (c.measureText(t).width <= max) break; size -= 2; } while (size > 14);
+  c.textAlign = allinea; c.fillText(t, x, y); c.textAlign = "left";
+  return size;
+}
+/** Testo su più righe (al massimo "righe"), va a capo tra le parole. */
+function testoACapo(c, t, x, y, max, lh, righe, allinea = "left") {
+  const parole = String(t ?? "").split(/\s+/).filter(Boolean), L = [];
+  let r = "";
+  for (const w of parole) { const prova = r ? r + " " + w : w; if (c.measureText(prova).width <= max || !r) r = prova; else { L.push(r); r = w; } }
+  if (r) L.push(r);
+  if (L.length > righe) { L.length = righe; let u = L[righe - 1]; while (u.length > 1 && c.measureText(u + "…").width > max) u = u.slice(0, -1); L[righe - 1] = u + "…"; }
+  c.textAlign = allinea; L.forEach((l, i) => c.fillText(l, x, y + i * lh)); c.textAlign = "left";
+  return L.length;
+}
+const iniziali = (n) => String(n || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").trim().split(/\s+/).filter((w) => w.length > 1 || /\d/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+/** Logo della squadra (o scudetto con le iniziali) centrato in (cx, cy), lato massimo "lato". */
+async function disegnaLogo(c, src, nome, cx, cy, lato, colore) {
+  const img = src ? await caricaImg(src) : null;
+  if (img) {
+    const r = Math.min(lato / img.width, lato / img.height), w = img.width * r, h = img.height * r;
+    c.drawImage(img, cx - w / 2, cy - h / 2, w, h); return;
+  }
+  const w = lato * 0.8, h = lato, x = cx - w / 2, y = cy - h / 2;
+  c.beginPath(); c.moveTo(cx, y); c.lineTo(x + w, y + h * 0.13); c.lineTo(x + w, y + h * 0.55);
+  c.quadraticCurveTo(x + w, y + h * 0.86, cx, y + h); c.quadraticCurveTo(x, y + h * 0.86, x, y + h * 0.55); c.lineTo(x, y + h * 0.13); c.closePath();
+  c.fillStyle = colore; c.fill(); c.strokeStyle = "rgba(255,255,255,.85)"; c.lineWidth = 6; c.stroke();
+  c.fillStyle = "#fff"; testoAdatto(c, iniziali(nome), cx, cy + lato * 0.13, w * 0.8, Math.round(lato * 0.36), 700, FC, "center");
+}
+/** Codice QR (libreria qrcode-generator) su sfondo bianco. */
+function disegnaQR(c, testo, x, y, lato) {
+  const q = qrcode(0, "M"); q.addData(testo); q.make();
+  const n = q.getModuleCount(), bordo = Math.round(lato * 0.06), cella = (lato - 2 * bordo) / n;
+  c.fillStyle = "#fff"; rettangoloTondo(c, x, y, lato, lato, 14); c.fill();
+  c.fillStyle = "#111";
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(x + bordo + k * cella, y + bordo + r * cella, Math.ceil(cella), Math.ceil(cella));
+}
+const nostraSquadra = () => S.D.stagione.squadra || "Noi";
+const aBlob = (cv) => new Promise((ok, ko) => cv.toBlob((b) => (b ? ok(b) : ko(new Error("immagine vuota"))), "image/png"));
+
+/** Locandina della gara (1080×1350): competizione, squadre con i loghi, data, ora di inizio, località con QR della mappa. */
+async function disegnaLocandina(E) {
+  await fontPronti();
+  const W = 1080, H = 1350, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  campoSfondo(c, W, H);
+  const giallo = "#F2C230", noi = nostraSquadra(), avv = E.avversario || "Avversario";
+  const inCasa = E.casa_trasferta !== "T";
+  const sx = inCasa ? { n: noi, l: S.D.logo, col: "#1F6B3A" } : { n: avv, l: sqDi(avv)?.l, col: "#2c5aa0" };
+  const dx = inCasa ? { n: avv, l: sqDi(avv)?.l, col: "#2c5aa0" } : { n: noi, l: S.D.logo, col: "#1F6B3A" };
+  const comp = COMP[E.competizione]?.[1] || "", note = String(E.note || "").trim();
+  // intestazione
+  c.fillStyle = giallo; c.font = `600 40px ${FC}`;
+  const sopra = (note || comp).toUpperCase();
+  if ("letterSpacing" in c) c.letterSpacing = "6px";
+  testoAdatto(c, sopra, W / 2, 130, W - 160, 40, 600, FC, "center");
+  if ("letterSpacing" in c) c.letterSpacing = "0px";
+  c.fillStyle = "rgba(255,255,255,.82)";
+  testoAdatto(c, [note ? comp : "", inCasa ? "in casa" : "in trasferta"].filter(Boolean).join(" · "), W / 2, 180, W - 200, 32, 600, FB, "center");
+  // squadre
+  await disegnaLogo(c, sx.l, sx.n, 270, 420, 250, sx.col);
+  await disegnaLogo(c, dx.l, dx.n, 810, 420, 250, dx.col);
+  c.fillStyle = "#fff"; c.font = `700 54px ${FC}`;
+  testoACapo(c, sx.n.toUpperCase(), 270, 615, 400, 58, 2, "center");
+  testoACapo(c, dx.n.toUpperCase(), 810, 615, 400, 58, 2, "center");
+  c.fillStyle = giallo; testoAdatto(c, "VS", W / 2, 455, 160, 100, 700, FC, "center");
+  // data e ora
+  const d = dataDa(E.data);
+  c.fillStyle = "#fff";
+  testoAdatto(c, `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI_LUNGHI[d.getMonth()]}`.toUpperCase(), W / 2, 830, W - 140, 96, 700, FC, "center");
+  if (E.ora_inizio) {
+    c.font = `600 50px ${FB}`;
+    const a = "Inizio ", b = E.ora_inizio, wa = c.measureText(a).width, wb = c.measureText(b).width, x0 = (W - wa - wb) / 2;
+    c.fillStyle = "#fff"; c.fillText(a, x0, 912); c.fillStyle = giallo; c.fillText(b, x0 + wa, 912);
+  }
+  // località con il QR della mappa
+  if (E.campo) {
+    const bx = 70, by = 1000, bw = W - 140, bh = 290;
+    c.fillStyle = "rgba(255,255,255,.11)"; rettangoloTondo(c, bx, by, bw, bh, 28); c.fill();
+    const q = 190;
+    disegnaQR(c, linkMaps(E.campo), bx + 30, by + 26, q);
+    c.fillStyle = "rgba(255,255,255,.75)"; testoAdatto(c, "Inquadra il codice per la mappa", bx + 30 + q / 2, by + 26 + q + 34, q + 40, 19, 500, FB, "center");
+    const tx = bx + 30 + q + 44, tw = bx + bw - 30 - tx;
+    c.fillStyle = giallo; if ("letterSpacing" in c) c.letterSpacing = "4px";
+    testoAdatto(c, "LOCALITÀ", tx, by + 78, tw, 26, 600, FC);
+    if ("letterSpacing" in c) c.letterSpacing = "0px";
+    c.fillStyle = "#fff"; c.font = `700 50px ${FC}`;
+    let size = 50;
+    const righe = () => { c.font = `700 ${size}px ${FC}`; const parole = E.campo.split(/\s+/); let n = 1, r = ""; for (const w of parole) { const p = r ? r + " " + w : w; if (c.measureText(p).width > tw && r) { n++; r = w; } else r = p; } return n; };
+    while (righe() > 3 && size > 30) size -= 2;
+    testoACapo(c, E.campo.toUpperCase(), tx, by + 78 + size + 14, tw, size * 1.08, 3);
+  }
+  return aBlob(cv);
+}
+
+/** Programma della settimana: solo i giorni con allenamento fissato o gara. */
+function eventiSettimana(lun) {
+  const dom = piuGiorni(lun, 6), ev = [];
+  for (const [data, a] of allenFissati()) if (data >= lun && data <= dom) ev.push({ tipo: "all", data, ora: a.ora || "" });
+  for (const g of gare()) if (g.data >= lun && g.data <= dom) ev.push({ tipo: "gara", data: g.data, ora: g.ora_inizio || "", g });
+  return ev.sort((a, b) => (a.data + (a.ora || "99") + a.tipo).localeCompare(b.data + (b.ora || "99") + b.tipo));
+}
+const periodo = (lun) => {
+  const a = dataDa(lun), b = dataDa(piuGiorni(lun, 6));
+  return a.getMonth() === b.getMonth() ? `dal ${a.getDate()} al ${b.getDate()} ${MESI_LUNGHI[b.getMonth()]}`
+    : `dal ${a.getDate()} ${MESI_LUNGHI[a.getMonth()]} al ${b.getDate()} ${MESI_LUNGHI[b.getMonth()]}`;
+};
+
+async function disegnaProgramma(lun) {
+  await fontPronti();
+  const ev = eventiSettimana(lun), W = 1080, top = S.D.logo ? 420 : 330, card = 160, gap = 24;
+  const H = Math.max(1080, top + ev.length * (card + gap) + 70);
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  campoSfondo(c, W, H);
+  const giallo = "#F2C230", noi = nostraSquadra();
+  let y = 80;
+  if (S.D.logo) { await disegnaLogo(c, S.D.logo, noi, W / 2, y + 60, 130, "#1F6B3A"); y += 150; }
+  c.fillStyle = "#fff"; testoAdatto(c, "PROGRAMMA DELLA SETTIMANA", W / 2, y + 70, W - 140, 78, 700, FC, "center");
+  c.fillStyle = giallo; testoAdatto(c, periodo(lun), W / 2, y + 128, W - 200, 40, 600, FB, "center");
+  c.fillStyle = "rgba(255,255,255,.75)"; testoAdatto(c, `${noi} · Stagione ${S.D.stagione.nome}`, W / 2, y + 176, W - 200, 28, 500, FB, "center");
+  y = top;
+  const campoCasa = S.D.casa?.campo || "";
+  for (const e of ev) {
+    const x = 70, w = W - 140, d = dataDa(e.data), gara = e.tipo === "gara";
+    c.fillStyle = "#fff"; rettangoloTondo(c, x, y, w, card, 26); c.fill();
+    c.save(); rettangoloTondo(c, x, y, w, card, 26); c.clip();
+    c.fillStyle = gara ? "#15241A" : giallo; c.fillRect(x, y, 200, card); c.restore();
+    c.fillStyle = gara ? giallo : "#1B2A12";
+    if ("letterSpacing" in c) c.letterSpacing = "3px";
+    testoAdatto(c, GG[d.getDay()].toUpperCase(), x + 100, y + 52, 180, 30, 700, FC, "center");
+    if ("letterSpacing" in c) c.letterSpacing = "0px";
+    testoAdatto(c, String(d.getDate()), x + 100, y + 128, 180, 78, 700, FC, "center");
+    const tx = x + 236, tw = w - 266;
+    let tit, sotto;
+    if (gara) {
+      const g = e.g, casa = g.casa_trasferta !== "T", avv = g.avversario || "avversario da definire";
+      tit = `${e.ora ? e.ora + " · " : ""}${(casa ? `${noi} – ${avv}` : `${avv} – ${noi}`).toUpperCase()}`;
+      sotto = [COMP[g.competizione]?.[1] || "Gara", casa ? "in casa" : "in trasferta", g.campo || campoAuto(g.avversario, g.casa_trasferta)].filter(Boolean).join(" · ");
+    } else {
+      tit = `${e.ora ? e.ora + " · " : ""}Allenamento`;
+      sotto = campoCasa;
+    }
+    c.fillStyle = "#13251A"; testoAdatto(c, tit, tx, y + (sotto ? 72 : 96), tw, 48, 700, FC);
+    if (sotto) { c.fillStyle = "#55635A"; testoAdatto(c, sotto, tx, y + 120, tw, 29, 500, FB); }
+    y += card + gap;
+  }
+  return aBlob(cv);
+}
+
+/** Schermata con l'anteprima dell'immagine, Scarica e Condividi. "sopra" = HTML in alto (es. scelta della settimana). */
+async function schermoImmagine({ titolo, sotto, crea, nome, torna, nota = "", sopra = "", dopo = null }) {
+  S.vista = "immagine";
+  app().innerHTML = testata(titolo, sotto, `<button class="ib" id="bInd" aria-label="Indietro">${ico("indietro")}</button>`) +
+    `<section class="pag">${sopra}<div id="imgBox"><div class="attesa" style="justify-content:center;padding:40px;color:var(--muted)"><span class="giro"></span>Preparo l'immagine…</div></div></section>`;
+  $("bInd").onclick = torna;
+  if (dopo) dopo();
+  let blob;
+  try { blob = await crea(); } catch (e) { toast("Non riesco a preparare l'immagine: " + e.message, true); return; }
+  if (!blob) { $("imgBox").innerHTML = `<div class="vuoto">${nota}</div>`; return; }
+  const url = URL.createObjectURL(blob), file = new File([blob], nome, { type: "image/png" });
+  const puoi = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  $("imgBox").innerHTML = `<div class="anteprima"><img src="${url}" alt="${esc(titolo)}"></div>
+    <p class="nota">${nota || "Con <b>Condividi</b> scegli WhatsApp e poi la chat o il gruppo della squadra."}</p>`;
+  document.querySelector("nav.barra")?.remove();
+  const barra = document.createElement("nav");
+  barra.className = "barra";
+  barra.innerHTML = `<a class="btn" id="bScarica" href="${url}" download="${esc(nome)}">${ico("scarica")} Scarica</a>
+    ${puoi ? `<button class="btn pri" id="bCond">${ico("condividi")} Condividi</button>` : ""}`;
+  app().appendChild(barra);
+  $("bInd").onclick = () => { URL.revokeObjectURL(url); torna(); };
+  if (puoi) $("bCond").onclick = async () => {
+    try { await navigator.share({ files: [file], title: titolo }); }
+    catch (e) { if (e.name !== "AbortError") toast("Condivisione non riuscita: usa Scarica e invia l'immagine da WhatsApp.", true); }
+  };
+}
+
+function apriLocandina(E, torna) {
+  if (!E.data) return toast("Indica prima la data della gara.", true);
+  schermoImmagine({
+    titolo: "Locandina", sotto: `${giornoData(E.data)} · ${E.avversario || ""}`, torna,
+    nome: `Locandina_${E.data}_${(E.avversario || "gara").replace(/[^A-Za-z0-9]+/g, "_")}.png`,
+    crea: () => disegnaLocandina(E),
+  });
+}
+
+function apriProgramma(lun) {
+  const ev = eventiSettimana(lun);
+  schermoImmagine({
+    titolo: "Programma della settimana", sotto: periodo(lun), torna: () => apriCalendario(),
+    nome: `Programma_${lun}.png`,
+    sopra: `<div class="card settnav"><button class="ib" id="sPrec" aria-label="Settimana precedente">${ico("prec")}</button>
+      <b>${esc(periodo(lun))}</b><button class="ib" id="sSucc" aria-label="Settimana successiva">${ico("succ")}</button></div>`,
+    nota: ev.length ? "" : "Nessun allenamento fissato e nessuna gara in questa settimana.<br>Per fissare un allenamento tocca il giorno nel calendario delle Presenze.",
+    crea: () => (ev.length ? disegnaProgramma(lun) : Promise.resolve(null)),
+    dopo: () => { $("sPrec").onclick = () => apriProgramma(piuGiorni(lun, -7)); $("sSucc").onclick = () => apriProgramma(piuGiorni(lun, 7)); },
+  });
+}
+
+/** Link della mappa del campo: si condivide da solo (WhatsApp o altro), senza immagine. */
+async function condividiMappa(E) {
+  const link = linkMaps(E.campo);
+  const testo = `${E.campo}\n${link}`;
+  try {
+    if (navigator.share) { await navigator.share({ title: "Campo di gioco", text: testo }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  location.href = "https://wa.me/?text=" + encodeURIComponent(testo);
 }
 
 /* ---------- sicurezza: dati richiusi dopo qualche minuto in background ---------- */
