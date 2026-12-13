@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.6";
+const VERSIONE = "2.6.1";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -2095,17 +2095,20 @@ async function disegnaProgramma(P) {
     if ("letterSpacing" in c) c.letterSpacing = "0px";
     testoAdatto(c, String(d.getDate()), x + 100, y + 128, 180, 78, 700, FC, "center");
     const tx = x + 236, tw = w - 266;
-    let tit, sotto;
+    let tit, sotto, daDef = false;
     if (gara) {
-      const g = e.g, casa = g.casa_trasferta !== "T", avv = g.avversario || "avversario da definire";
-      tit = `${e.ora ? e.ora + " · " : ""}${(casa ? `${noi} – ${avv}` : `${avv} – ${noi}`).toUpperCase()}`;
-      sotto = [COMP[g.competizione]?.[1] || "Gara", casa ? "in casa" : "in trasferta", g.campo || campoAuto(g.avversario, g.casa_trasferta)].filter(Boolean).join(" · ");
+      // casa/trasferta, avversario o località non ancora indicati in Partite: "Dettagli da definire"
+      const g = e.g, ct = g.casa_trasferta || "", avv = g.avversario || "";
+      const campo = g.campo || (ct ? campoAuto(avv, ct) : "");
+      daDef = !ct || !avv || !campo;
+      tit = `${e.ora ? e.ora + " · " : ""}${(avv ? (ct === "T" ? `${avv} – ${noi}` : `${noi} – ${avv}`) : `${noi} – avversario da definire`).toUpperCase()}`;
+      sotto = [COMP[g.competizione]?.[1] || "Gara", ct === "C" ? "in casa" : ct === "T" ? "in trasferta" : "", campo, daDef ? "Dettagli da definire" : ""].filter(Boolean).join(" · ");
     } else {
       tit = `${e.ora ? e.ora + " · " : ""}Allenamento`;
       sotto = campoCasa;
     }
     c.fillStyle = "#13251A"; testoAdatto(c, tit, tx, y + (sotto ? 72 : 96), tw, 48, 700, FC);
-    if (sotto) { c.fillStyle = "#55635A"; testoAdatto(c, sotto, tx, y + 120, tw, 29, 500, FB); }
+    if (sotto) { c.fillStyle = daDef ? "#B4560F" : "#55635A"; testoAdatto(c, sotto, tx, y + 120, tw, 29, daDef ? 600 : 500, FB); }
     y += card + gap;
   }
   return aBlob(cv);
