@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.5";
+const VERSIONE = "2.6";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -1532,6 +1532,8 @@ function apriCalendario(sposta = null) {
       ${pc.has(oggi) ? `<p class="nota">Le presenze di oggi sono già sul PC: eventuali correzioni si fanno dal PC.</p>` : ""}
       ${sposta ? "" : `<button class="btn lg" id="bProg" style="margin-top:10px">${ico("calendario")} Programma della settimana</button>
       <p class="nota">Immagine con gli allenamenti fissati e la gara della settimana, da condividere su WhatsApp.</p>
+      <button class="btn lg" id="bProgPers" style="margin-top:10px">${ico("calendario")} Programma personalizzato</button>
+      <p class="nota">Con titolo e periodo a scelta, per esempio "Programma Festività Natalizie".</p>
       <button class="btn lg" id="bFoglio" style="margin-top:10px">${ico("report")} Stampa foglio presenze</button>
       <p class="nota">Il foglio da compilare a mano, come quello del PC: si stampa con una stampante Wi-Fi o si salva in PDF.</p>`}
     </section>`;
@@ -1548,6 +1550,7 @@ function apriCalendario(sposta = null) {
   $("bOggi").onclick = () => scegli(oggi);
   if ($("bFoglio")) $("bFoglio").onclick = stampaFoglioPresenze;
   if ($("bProg")) $("bProg").onclick = () => apriProgramma(lunediDi(isoOggi()));
+  if ($("bProgPers")) $("bProgPers").onclick = apriProgrammaPers;
   app().querySelector(".calg").onclick = (e) => {
     const b = e.target.closest("[data-d]");
     if (!b) return;
@@ -2040,22 +2043,32 @@ async function disegnaLocandina(E) {
   return aBlob(cv);
 }
 
-/** Programma della settimana: solo i giorni con allenamento fissato o gara. */
-function eventiSettimana(lun) {
-  const dom = piuGiorni(lun, 6), ev = [];
+/** Programma: solo i giorni con allenamento fissato o gara, nel periodo (settimana o personalizzato). */
+const eventiSettimana = (lun) => eventiPeriodo(lun, piuGiorni(lun, 6));
+function eventiPeriodo(lun, dom) {
+  const ev = [];
   for (const [data, a] of allenFissati()) if (data >= lun && data <= dom) ev.push({ tipo: "all", data, ora: a.ora || "" });
   for (const g of gare()) if (g.data >= lun && g.data <= dom) ev.push({ tipo: "gara", data: g.data, ora: g.ora_inizio || "", g });
   return ev.sort((a, b) => (a.data + (a.ora || "99") + a.tipo).localeCompare(b.data + (b.ora || "99") + b.tipo));
 }
-const periodo = (lun) => {
-  const a = dataDa(lun), b = dataDa(piuGiorni(lun, 6));
+const periodo = (lun, dom = piuGiorni(lun, 6)) => {
+  const a = dataDa(lun), b = dataDa(dom);
+  if (lun === dom) return `${GIORNI[a.getDay()].toLowerCase()} ${a.getDate()} ${MESI_LUNGHI[a.getMonth()]}`;
+  if (a.getFullYear() !== b.getFullYear()) return `dal ${a.getDate()} ${MESI_LUNGHI[a.getMonth()]} ${a.getFullYear()} al ${b.getDate()} ${MESI_LUNGHI[b.getMonth()]} ${b.getFullYear()}`;
   return a.getMonth() === b.getMonth() ? `dal ${a.getDate()} al ${b.getDate()} ${MESI_LUNGHI[b.getMonth()]}`
     : `dal ${a.getDate()} ${MESI_LUNGHI[a.getMonth()]} al ${b.getDate()} ${MESI_LUNGHI[b.getMonth()]}`;
 };
 
-async function disegnaProgramma(lun) {
+/** Immagine del programma. P = { dal, al, titolo } (senza titolo: "Programma della settimana"). */
+async function disegnaProgramma(P) {
+  if (typeof P === "string") P = { dal: P, al: piuGiorni(P, 6) };
   await fontPronti();
-  const ev = eventiSettimana(lun), W = 1080, top = S.D.logo ? 420 : 330, card = 160, gap = 24;
+  const titolo = (P.titolo || "Programma della settimana").toUpperCase();
+  const pre = document.createElement("canvas").getContext("2d");
+  pre.font = `700 70px ${FC}`;
+  const dueRighe = pre.measureText(titolo).width > 940;      // titolo lungo: due righe invece di rimpicciolirlo troppo
+  const piuMesi = P.dal.slice(0, 7) !== P.al.slice(0, 7);    // periodo su più mesi: nella data si vede anche il mese
+  const ev = eventiPeriodo(P.dal, P.al), W = 1080, top = (S.D.logo ? 420 : 330) + (dueRighe ? 70 : 0), card = 160, gap = 24;
   const H = Math.max(1080, top + ev.length * (card + gap) + 70);
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -2064,8 +2077,10 @@ async function disegnaProgramma(lun) {
   const giallo = "#F2C230", noi = nostraSquadra();
   let y = 80;
   if (S.D.logo) { await disegnaLogo(c, S.D.logo, noi, W / 2, y + 60, 130, "#1F6B3A"); y += 150; }
-  c.fillStyle = "#fff"; testoAdatto(c, "PROGRAMMA DELLA SETTIMANA", W / 2, y + 70, W - 140, 78, 700, FC, "center");
-  c.fillStyle = giallo; testoAdatto(c, periodo(lun), W / 2, y + 128, W - 200, 40, 600, FB, "center");
+  c.fillStyle = "#fff";
+  if (dueRighe) { c.font = `700 70px ${FC}`; testoACapo(c, titolo, W / 2, y + 70, W - 140, 72, 2, "center"); y += 70; }
+  else testoAdatto(c, titolo, W / 2, y + 70, W - 140, 78, 700, FC, "center");
+  c.fillStyle = giallo; testoAdatto(c, periodo(P.dal, P.al), W / 2, y + 128, W - 200, 40, 600, FB, "center");
   c.fillStyle = "rgba(255,255,255,.75)"; testoAdatto(c, `${noi} · Stagione ${S.D.stagione.nome}`, W / 2, y + 176, W - 200, 28, 500, FB, "center");
   y = top;
   const campoCasa = S.D.casa?.campo || "";
@@ -2076,7 +2091,7 @@ async function disegnaProgramma(lun) {
     c.fillStyle = gara ? "#15241A" : giallo; c.fillRect(x, y, 200, card); c.restore();
     c.fillStyle = gara ? giallo : "#1B2A12";
     if ("letterSpacing" in c) c.letterSpacing = "3px";
-    testoAdatto(c, GG[d.getDay()].toUpperCase(), x + 100, y + 52, 180, 30, 700, FC, "center");
+    testoAdatto(c, (GG[d.getDay()] + (piuMesi ? " " + MESI_LUNGHI[d.getMonth()].slice(0, 3) : "")).toUpperCase(), x + 100, y + 52, 180, 30, 700, FC, "center");
     if ("letterSpacing" in c) c.letterSpacing = "0px";
     testoAdatto(c, String(d.getDate()), x + 100, y + 128, 180, 78, 700, FC, "center");
     const tx = x + 236, tw = w - 266;
@@ -2143,6 +2158,53 @@ function apriProgramma(lun) {
     crea: () => (ev.length ? disegnaProgramma(lun) : Promise.resolve(null)),
     dopo: () => { $("sPrec").onclick = () => apriProgramma(piuGiorni(lun, -7)); $("sSucc").onclick = () => apriProgramma(piuGiorni(lun, 7)); },
   });
+}
+
+/* ---------- programma personalizzato: titolo e periodo a scelta (es. "Programma Festività Natalizie") ---------- */
+const PROG_MAX_GIORNI = 62;
+let progPers = null;     // ultimi valori scelti, solo per questa apertura dell'app
+function apriProgrammaPers() {
+  const oggi = isoOggi();
+  progPers ||= { titolo: "", dal: oggi, al: piuGiorni(oggi, 13) };
+  S.vista = "progpers";
+  app().innerHTML = testata("Programma personalizzato", "titolo e periodo a scelta", `<button class="ib" id="bInd" aria-label="Indietro">${ico("indietro")}</button>`) +
+    `<section class="pag"><div class="card">
+      <label class="campo"><span>Titolo</span><input id="ppTit" maxlength="60" placeholder="es. Programma Festività Natalizie" value="${esc(progPers.titolo)}"></label>
+      <div class="riga2"><label class="campo"><span>Dal</span><input type="date" id="ppDal" value="${esc(progPers.dal)}"></label>
+        <label class="campo"><span>Al</span><input type="date" id="ppAl" value="${esc(progPers.al)}"></label></div>
+      <p class="nota" id="ppInfo"></p>
+      <button class="btn pri lg" id="ppCrea">${ico("immagine")} Crea il programma</button>
+      <p class="nota">Come il programma della settimana: solo i giorni con un allenamento fissato o una gara, con la stessa grafica, da condividere su WhatsApp. Per fissare un allenamento tocca il giorno nel calendario delle Presenze.</p>
+    </div></section>`;
+  const leggi = () => { progPers = { titolo: $("ppTit").value.trim(), dal: $("ppDal").value, al: $("ppAl").value }; };
+  const info = () => {
+    leggi();
+    const { dal, al } = progPers;
+    if (!dal || !al) return ($("ppInfo").textContent = "Scegli le due date.");
+    if (al < dal) return ($("ppInfo").textContent = "La data finale è prima di quella iniziale.");
+    const giorni = Math.round((dataDa(al) - dataDa(dal)) / 864e5) + 1;
+    if (giorni > PROG_MAX_GIORNI) return ($("ppInfo").textContent = `Periodo troppo lungo (${giorni} giorni): al massimo ${PROG_MAX_GIORNI}.`);
+    const ev = eventiPeriodo(dal, al), na = ev.filter((e) => e.tipo === "all").length, ng = ev.length - na;
+    $("ppInfo").innerHTML = `${esc(periodo(dal, al))} · <b>${na}</b> ${na === 1 ? "allenamento" : "allenamenti"} · <b>${ng}</b> ${ng === 1 ? "gara" : "gare"}`;
+  };
+  ["ppTit", "ppDal", "ppAl"].forEach((k) => ($(k).onchange = info));
+  $("ppTit").oninput = leggi;
+  info();
+  $("bInd").onclick = () => apriCalendario();
+  $("ppCrea").onclick = () => {
+    leggi();
+    const { titolo, dal, al } = progPers;
+    if (!titolo) { $("ppTit").focus(); return toast("Scrivi il titolo del programma.", true); }
+    if (!dal || !al || al < dal) return toast("Controlla le date: dal … al …", true);
+    if (Math.round((dataDa(al) - dataDa(dal)) / 864e5) + 1 > PROG_MAX_GIORNI) return toast(`Al massimo ${PROG_MAX_GIORNI} giorni.`, true);
+    const ev = eventiPeriodo(dal, al);
+    schermoImmagine({
+      titolo, sotto: periodo(dal, al), torna: apriProgrammaPers,
+      nome: `${titolo.replace(/[^A-Za-z0-9À-ÿ]+/g, "_").replace(/^_|_$/g, "") || "Programma"}_${dal}.png`,
+      nota: ev.length ? "" : "Nessun allenamento fissato e nessuna gara in questo periodo.<br>Per fissare un allenamento tocca il giorno nel calendario delle Presenze.",
+      crea: () => (ev.length ? disegnaProgramma({ dal, al, titolo }) : Promise.resolve(null)),
+    });
+  };
 }
 
 /** Link della mappa del campo: si condivide da solo (WhatsApp o altro), senza immagine. */
