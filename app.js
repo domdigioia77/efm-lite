@@ -8,7 +8,7 @@
    ============================================================ */
 "use strict";
 
-const VERSIONE = "2.6.1";
+const VERSIONE = "2.6.2";
 const CLIENT_ID = "214816832496-4aljuon9t9dpb7usqstupk0gs27utf2k.apps.googleusercontent.com";
 const SCOPE = "https://www.googleapis.com/auth/drive";
 const DRIVE = "https://www.googleapis.com/drive/v3";
@@ -1406,7 +1406,7 @@ function apriStat(tab = statTab) {
     const gio = PC_ ? gioAll.map((x) => { const v = PC_.g[x.id] || [0, 0, 0, 0, 0]; return { ...x, tit: v[0], min: v[1], gol: v[2], amm: v[3], esp: v[4] }; }) : gioAll;
     const nG = PC_ ? PC_.nG : T.nG;
     const cat = [["Presenze allenamento", (x) => x.pp, (x) => fmt1(x.pp, 0) + "%"], ["Ultimi 9 allenamenti", (x) => x.ult, (x) => x.ult + "%"],
-      ["Più titolari", (x) => x.tit, (x) => `${x.tit}/${nG}`], ["Minuti giocati", (x) => x.min, (x) => x.min + "'"],
+      ["Più titolari", (x) => x.tit, (x) => `${x.tit}/${PC_ ? nG : x.nGp ?? nG}`], ["Minuti giocati", (x) => x.min, (x) => x.min + "'"],
       ["Marcatori", (x) => x.gol, (x) => x.gol], ["Più ammoniti", (x) => x.amm * 10 + x.esp * 30, (x) => `${x.amm}<i class="yc"></i>${x.esp ? ` ${x.esp}<i class="rc"></i>` : ""}`]];
     corpo = (T.perComp ? `<div class="chips" role="group" aria-label="Competizione">${[["", "Tutte"], ["CAMP", "Campionato"], ["COPPA", "Coppa"], ["AMI", "Amichevole"]].map(([k, l]) =>
         `<button class="chip ${classComp === k ? "on" : ""}" data-cc="${k}" aria-pressed="${classComp === k}">${l}</button>`).join("")}</div>` : "") + cat.map(([t, f, v], i) => {
@@ -1459,7 +1459,7 @@ function schedaStat(id) {
     <section class="pag">
       <div class="stiles">
         ${tile(fmt1(x.pp, 0) + "%", `presenze (${x.pres}/${x.poss ?? T.nAll})`)}${tile(x.ult + "%", "ultimi 9 allenamenti")}
-        ${tile(`${x.conv}/${T.nG}`, "convocazioni")}${tile(x.tit, "da titolare")}${tile(x.panc, "in panchina")}
+        ${tile(`${x.conv}/${x.nGp ?? T.nG}`, "convocazioni")}${tile(x.tit, "da titolare")}${tile(x.panc, "in panchina")}
         ${tile(x.min + "'", "minuti giocati")}${tile(x.gol, "gol")}${tile(`${x.amm}<i class="yc"></i> ${x.esp}<i class="rc"></i>`, "ammonizioni · espulsioni")}
       </div>
       <h2 class="sez">${ico("presenze")} Presenze per mese</h2>
